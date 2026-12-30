@@ -122,6 +122,12 @@ main{padding-bottom:104px}
 .wallet-ic{background:linear-gradient(135deg,#00c853,#009688);box-shadow:0 0 10px #00c85355}
 .wallet small{color:#9db4d8}
 .wallet strong{color:#fff;text-shadow:0 0 8px #ffffff33}
+.add-money-request-btn{width:100%;padding:16px;margin:16px 0;border:0;border-radius:14px;background:linear-gradient(90deg,#0e8a9e,#1e9bf0);color:#fff;font-size:18px;font-weight:800;box-shadow:0 6px 18px #1e9bf055;cursor:pointer}.add-money-summary{font-size:17px;font-weight:700;margin:12px 0}
+
+*{text-shadow:none!important}
+.logo-ic,.nav-btn-img,.wallet,.wallet-ic,.add-money-request-btn{box-shadow:0 2px 6px #00000044!important}
+.bottom-nav .add-button .nav-btn-img{box-shadow:0 2px 8px #00000055!important}
+h1,h2,h3,.hero span,.tag{animation:none!important}
 </style>
 </head>
 <body>
@@ -220,6 +226,8 @@ main{padding-bottom:104px}
 <h3>Select Payment Method</h3>
 <div class="methods"><button onclick="selectMethod('bKash')">bKash</button><button onclick="selectMethod('Nagad')">Nagad</button><button onclick="selectMethod('Rocket')">Rocket</button></div>
 <p id="selectedMethod">No method selected</p>
+<button class="add-money-request-btn" onclick="goAddMoneyPay()">Add Money Request</button>
+<div id="payStep2" style="display:none">
 <div id="paymentInfo" class="payment-info" style="display:none">
 <p>Payment Method: <b id="paymentMethodName"></b></p><p>Send Money Number:</p>
 <strong id="paymentNumber"></strong><p id="paymentAvailability"></p>
@@ -228,10 +236,18 @@ main{padding-bottom:104px}
 <label>Transaction ID *</label>
 <input id="transactionId" type="text" placeholder="Enter Transaction ID" autocomplete="off">
 <p class="hint">টাকা পাঠানোর পর শুধু Transaction ID জমা দিন। Sender Number প্রয়োজন নেই।</p>
-<button class="primary" id="moneyRequestButton" onclick="requestMoney()">Add Money Request</button>
+<button class="add-money-request-btn" id="moneyRequestButton" onclick="requestMoney()">Submit</button>
 <p class="hint">Admin পেমেন্ট যাচাই করে Approve করলে Wallet Balance বাড়বে।</p>
+</div>
 <div class="section-heading"><h3><span class="logo-ic" style="background:linear-gradient(135deg,#7c4dff,#00b0ff)"><svg viewBox="0 0 24 24"><path d="M9 3h6v2h4v16H5V5h4V3zm0 4H7v12h10V7h-2v2H9V7z"/></svg></span> Add Money History</h3><button class="secondary" onclick="loadMoneyRequests()">Refresh</button></div>
 <div id="moneyRequestList" class="empty">No requests yet.</div>
+</section>
+
+<section id="addMoneyPayPage" class="page">
+<h2>Add Money</h2>
+<p id="addMoneySummary" class="add-money-summary"></p>
+<div id="addMoneyPayBox"></div>
+<button class="secondary" onclick="showPage('wallet')">Back</button>
 </section>
 
 <section id="ordersPage" class="page">
@@ -453,7 +469,7 @@ function selectOrderMethod(method){
  }
  selectedOrderPaymentNumber=String(payment.number);orderPaymentAvailable=true;
  number.textContent=selectedOrderPaymentNumber;
- availability.textContent="নম্বরটি যাচাই করে টাকা পাঠান।";availability.style.color="#52f5a0";
+ availability.textContent="এই নম্বরে Send Money করুন। নম্বরটি যাচাই করে টাকা পাঠান।";availability.style.color="#52f5a0";
  updateOrderMethodButtons();
 }
 async function copyOrderPaymentNumber(){
@@ -546,6 +562,15 @@ async function copyPaymentNumber(){
  if(!paymentAvailable||!selectedPaymentNumber)return notify("Payment number unavailable.");
  try{await navigator.clipboard.writeText(selectedPaymentNumber);notify("Payment number copied.");}
  catch(e){notify("Number: "+selectedPaymentNumber);}
+}
+function goAddMoneyPay(){
+ const amount=Number($("customAmount").value||selectedAmount||0);
+ if(!amount||amount<MIN_ADD_MONEY||amount>MAX_ADD_MONEY){notify("সর্বনিম্ন ৳২০০ এবং সর্বোচ্চ ৳১,০০,০০০।");return;}
+ if(!selectedPaymentMethod){notify("আগে একটা Payment Method সিলেক্ট করো।");return;}
+ selectedAmount=amount;$("customAmount").value=amount;
+ const box=$("payStep2");box.style.display="block";$("addMoneyPayBox").appendChild(box);
+ $("addMoneySummary").textContent=selectedPaymentMethod+" • ৳"+amount;
+ showPage("addMoneyPay");
 }
 async function requestMoney(){
  if(moneyRequestBusy)return;
