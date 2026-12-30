@@ -113,8 +113,6 @@ def create_tables():
                     )
                 """)
 
-                # Add Money requests: Transaction ID only.
-                # No sender number is stored.
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS add_money_requests (
                         id BIGSERIAL PRIMARY KEY,
@@ -187,6 +185,17 @@ def create_tables():
                     CREATE INDEX IF NOT EXISTS
                     idx_admin_sessions_token
                     ON admin_sessions(token_hash)
+                """)
+
+                # Admin Payment Settings
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS payment_settings (
+                        method TEXT PRIMARY KEY,
+                        number TEXT NOT NULL DEFAULT '',
+                        updated_at TIMESTAMPTZ DEFAULT NOW(),
+                        CONSTRAINT payment_settings_method_valid
+                            CHECK (method IN ('bkash', 'nagad', 'rocket'))
+                    )
                 """)
 
         _schema_ready = True
@@ -351,12 +360,28 @@ def clear_session_cookie(response, cookie_name):
     return response
 
 
+# Database payment setting takes priority.
+# Environment variables are used only if no database row exists.
 def payment_number(method):
     env_names = {
         "bkash": "BKASH_NUMBER",
         "nagad": "NAGAD_NUMBER",
         "rocket": "ROCKET_NUMBER"
     }
+
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT number
+                FROM payment_settings
+                WHERE method = %s
+            """, (method,))
+
+            setting = cur.fetchone()
+
+    if setting is not None:
+        return str(setting["number"] or "").strip()
+
     return os.environ.get(env_names.get(method, ""), "").strip()
 
 
@@ -635,9 +660,109 @@ def get_payment_methods():
 
 
 # =========================
+# ADMIN PAYMENT SETTINGS
+# =========================
+
+@app.get("/api/admin/payment-settings")
+@admin_required
+def admin_get_payment_settings():
+    settings = {}
+
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT method, number
+                FROM payment_settings
+            """)
+
+            rows = cur.fetchall()
+
+    for method in PAYMENT_METHODS:
+        settings[method] = ""
+
+    for row in rows:
+        settings[row["method"]] = row["number"]
+
+    # Existing environment values are shown if no database setting exists.
+    for method in PAYMENT_METHODS:
+        if not any(row["method"] == method for row in rows):
+            env_names = {
+                "bkash": "BKASH_NUMBER",
+                "nagad": "NAGAD_NUMBER",
+                "rocket": "ROCKET_NUMBER"
+            }
+            settings[method] = os.environ.get(
+                env_names[method], ""
+            ).strip()
+
+    return jsonify({
+        "success": True,
+        "methods": settings
+    })
+
+
+@app.post("/api/admin/payment-settings")
+@admin_required
+def admin_save_payment_settings():
+    data = request_json()
+    methods_data = data.get("methods")
+
+    if not isinstance(methods_data, dict):
+        return jsonify({
+            "error": "Payment settings data is required"
+        }), 400
+
+    cleaned = {}
+
+    for method in PAYMENT_METHODS:
+        number = str(methods_data.get(method, "")).strip()
+
+        # Empty number means this payment method is disabled.
+        if number:
+            if (
+                len(number) != 11
+                or not number.isdigit()
+                or not number.startswith("01")
+            ):
+                return jsonify({
+                    "error": (
+                        method.capitalize()
+                        + " নম্বর সঠিক নয়। ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন।"
+                    )
+                }), 400
+
+        cleaned[method] = number
+
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                for method, number in cleaned.items():
+                    cur.execute("""
+                        INSERT INTO payment_settings
+                            (method, number, updated_at)
+                        VALUES (%s, %s, NOW())
+                        ON CONFLICT (method)
+                        DO UPDATE SET
+                            number = EXCLUDED.number,
+                            updated_at = NOW()
+                    """, (method, number))
+
+        return jsonify({
+            "success": True,
+            "message": "Payment settings saved successfully",
+            "methods": cleaned
+        })
+
+    except Exception:
+        app.logger.exception("Payment settings save failed")
+        return jsonify({
+            "error": "Payment settings could not be saved"
+        }), 500
+
+
+# =========================
 # MEMBER ADD MONEY REQUEST
 # Transaction ID only
-# Minimum amount: ৳200
 # =========================
 
 @app.post("/api/add-money/request")
@@ -914,7 +1039,6 @@ def admin_add_money_list():
 
 # =========================
 # ADMIN APPROVE ADD MONEY
-# Credits wallet exactly once
 # =========================
 
 @app.post("/api/admin/add-money/<int:request_id>/approve")
