@@ -6,6 +6,7 @@ import hmac
 import threading
 from functools import wraps
 from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation
 
 import psycopg
 from psycopg.rows import dict_row
@@ -22,6 +23,9 @@ ADMIN_COOKIE = "nexus_admin_session"
 
 MEMBER_SESSION_DAYS = 365
 ADMIN_SESSION_HOURS = 12
+
+PAYMENT_METHODS = ("bkash", "nagad", "rocket")
+MAX_ADD_MONEY_AMOUNT = Decimal("100000.00")
 
 _schema_ready = False
 _schema_lock = threading.Lock()
@@ -106,6 +110,73 @@ def create_tables():
                         admin_username TEXT NOT NULL,
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     )
+                """)
+
+                # Add Money requests: Transaction ID only.
+                # No sender number is stored.
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS add_money_requests (
+                        id BIGSERIAL PRIMARY KEY,
+                        member_id BIGINT NOT NULL
+                            REFERENCES members(id) ON DELETE CASCADE,
+                        amount NUMERIC(12,2) NOT NULL,
+                        method TEXT NOT NULL,
+                        transaction_id TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        reviewed_by TEXT,
+                        reviewed_at TIMESTAMPTZ,
+                        rejection_reason TEXT,
+                        created_at TIMESTAMPTZ DEFAULT NOW(),
+                        CONSTRAINT add_money_amount_positive
+                            CHECK (amount > 0),
+                        CONSTRAINT add_money_method_valid
+                            CHECK (method IN ('bkash', 'nagad', 'rocket')),
+                        CONSTRAINT add_money_status_valid
+                            CHECK (status IN ('pending', 'approved', 'rejected'))
+                    )
+                """)
+
+                # Prevent reuse of the same Transaction ID
+                # for the same payment method.
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                    idx_add_money_unique_transaction
+                    ON add_money_requests(method, LOWER(BTRIM(transaction_id)))
+                """)
+
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS
+                    idx_add_money_member
+                    ON add_money_requests(member_id, id DESC)
+                """)
+
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS
+                    idx_add_money_status
+                    ON add_money_requests(status, id DESC)
+                """)
+
+                # Wallet ledger.
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS wallet_transactions (
+                        id BIGSERIAL PRIMARY KEY,
+                        member_id BIGINT NOT NULL
+                            REFERENCES members(id) ON DELETE CASCADE,
+                        transaction_type TEXT NOT NULL,
+                        amount NUMERIC(12,2) NOT NULL,
+                        balance_after NUMERIC(12,2) NOT NULL,
+                        reference_type TEXT,
+                        reference_id BIGINT,
+                        description TEXT,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                """)
+
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                    idx_wallet_add_money_once
+                    ON wallet_transactions(reference_type, reference_id)
+                    WHERE reference_type = 'add_money'
                 """)
 
                 cur.execute("""
@@ -283,6 +354,36 @@ def clear_session_cookie(response, cookie_name):
     return response
 
 
+def payment_number(method):
+    env_names = {
+        "bkash": "BKASH_NUMBER",
+        "nagad": "NAGAD_NUMBER",
+        "rocket": "ROCKET_NUMBER"
+    }
+    return os.environ.get(env_names.get(method, ""), "").strip()
+
+
+def request_json():
+    return request.get_json(silent=True) or {}
+
+
+def money_request_dict(row):
+    return {
+        "id": row["id"],
+        "member_id": row.get("member_id"),
+        "name": row.get("name"),
+        "username": row.get("username"),
+        "amount": float(row["amount"]),
+        "method": row["method"],
+        "transaction_id": row["transaction_id"],
+        "status": row["status"],
+        "reviewed_by": row.get("reviewed_by"),
+        "reviewed_at": row.get("reviewed_at"),
+        "rejection_reason": row.get("rejection_reason"),
+        "created_at": row["created_at"]
+    }
+
+
 # =========================
 # WEBSITE PAGES
 # =========================
@@ -294,8 +395,6 @@ def home():
 
 @app.get("/admin.html")
 def admin_page():
-    # This is the login page only.
-    # Dashboard data and admin actions require admin authentication.
     return send_from_directory(BASE_DIR, "admin.html")
 
 
@@ -340,7 +439,7 @@ def health():
 
 @app.post("/api/register")
 def register():
-    data = request.get_json(silent=True) or {}
+    data = request_json()
 
     name = str(data.get("name", "")).strip()
     username = str(data.get("username", "")).strip().lower()
@@ -389,7 +488,6 @@ def register():
                     WHERE id = %s
                 """, (public_id, member_id))
 
-                # New member always starts with zero balance.
                 cur.execute("""
                     INSERT INTO wallets (member_id, balance)
                     VALUES (%s, 0)
@@ -424,7 +522,7 @@ def register():
 
 @app.post("/api/login")
 def login():
-    data = request.get_json(silent=True) or {}
+    data = request_json()
 
     username = str(data.get("username", "")).strip().lower()
     password = str(data.get("password", ""))
@@ -488,7 +586,6 @@ def logout():
                 """, (hash_token(token),))
 
     response = make_response(jsonify({"success": True}))
-
     return clear_session_cookie(response, MEMBER_COOKIE)
 
 
@@ -517,6 +614,137 @@ def member_profile():
 
 
 # =========================
+# PAYMENT METHODS
+# =========================
+
+@app.get("/api/payment-methods")
+def get_payment_methods():
+    methods = []
+
+    for method in PAYMENT_METHODS:
+        number = payment_number(method)
+
+        methods.append({
+            "method": method,
+            "name": method.capitalize(),
+            "number": number,
+            "available": bool(number)
+        })
+
+    return jsonify({
+        "success": True,
+        "methods": methods
+    })
+
+
+# =========================
+# MEMBER ADD MONEY REQUEST
+# Transaction ID only
+# =========================
+
+@app.post("/api/add-money/request")
+@member_required
+def create_add_money_request():
+    data = request_json()
+
+    method = str(data.get("method", "")).strip().lower()
+    transaction_id = str(data.get("transaction_id", "")).strip()
+
+    if method not in PAYMENT_METHODS:
+        return jsonify({"error": "Invalid payment method"}), 400
+
+    if not payment_number(method):
+        return jsonify({
+            "error": "This payment method is not configured yet"
+        }), 400
+
+    try:
+        amount = Decimal(str(data.get("amount", "")))
+    except (InvalidOperation, TypeError, ValueError):
+        return jsonify({"error": "Invalid amount"}), 400
+
+    if not amount.is_finite():
+        return jsonify({"error": "Invalid amount"}), 400
+
+    if amount < Decimal("1.00") or amount > MAX_ADD_MONEY_AMOUNT:
+        return jsonify({
+            "error": "Amount must be between 1 and 100000"
+        }), 400
+
+    if amount.quantize(Decimal("0.01")) != amount:
+        return jsonify({
+            "error": "Amount can have at most 2 decimal places"
+        }), 400
+
+    if len(transaction_id) < 4 or len(transaction_id) > 100:
+        return jsonify({
+            "error": "Transaction ID must be 4-100 characters"
+        }), 400
+
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO add_money_requests
+                    (member_id, amount, method, transaction_id)
+                    VALUES (%s, %s, %s, %s)
+                    RETURNING id, amount, method, transaction_id,
+                              status, created_at
+                """, (
+                    g.member["id"],
+                    amount,
+                    method,
+                    transaction_id
+                ))
+
+                saved = cur.fetchone()
+
+        return jsonify({
+            "success": True,
+            "message": "Add Money request submitted. Waiting for admin verification.",
+            "request": money_request_dict(saved)
+        }), 201
+
+    except psycopg.errors.UniqueViolation:
+        return jsonify({
+            "error": "This Transaction ID has already been submitted for this payment method"
+        }), 409
+
+    except Exception:
+        app.logger.exception("Add Money request failed")
+        return jsonify({"error": "Could not submit request"}), 500
+
+
+# =========================
+# MEMBER ADD MONEY HISTORY
+# =========================
+
+@app.get("/api/add-money/requests")
+@member_required
+def member_add_money_history():
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    id, amount, method, transaction_id, status,
+                    reviewed_at, rejection_reason, created_at
+                FROM add_money_requests
+                WHERE member_id = %s
+                ORDER BY id DESC
+                LIMIT 100
+            """, (g.member["id"],))
+
+            rows = cur.fetchall()
+
+    return jsonify({
+        "success": True,
+        "requests": [
+            money_request_dict(row) for row in rows
+        ]
+    })
+
+
+# =========================
 # ADMIN LOGIN
 # =========================
 
@@ -530,7 +758,7 @@ def admin_login():
             "error": "Admin environment variables are missing"
         }), 503
 
-    data = request.get_json(silent=True) or {}
+    data = request_json()
 
     username = str(data.get("username", ""))
     password = str(data.get("password", ""))
@@ -575,7 +803,6 @@ def admin_logout():
             """, (hash_token(token),))
 
     response = make_response(jsonify({"success": True}))
-
     return clear_session_cookie(response, ADMIN_COOKIE)
 
 
@@ -589,10 +816,7 @@ def admin_dashboard():
     with database() as conn:
         with conn.cursor() as cur:
 
-            cur.execute("""
-                SELECT COUNT(*) AS total
-                FROM members
-            """)
+            cur.execute("SELECT COUNT(*) AS total FROM members")
             total = cur.fetchone()["total"]
 
             cur.execute("""
@@ -615,12 +839,232 @@ def admin_dashboard():
             """)
             balance = cur.fetchone()["total"]
 
+            cur.execute("""
+                SELECT COUNT(*) AS total
+                FROM add_money_requests
+                WHERE status = 'pending'
+            """)
+            pending_add_money = cur.fetchone()["total"]
+
     return jsonify({
         "success": True,
         "members": total,
         "active_members": active,
         "banned_members": banned,
-        "total_wallet_balance": float(balance)
+        "total_wallet_balance": float(balance),
+        "pending_add_money": pending_add_money
+    })
+
+
+# =========================
+# ADMIN ADD MONEY REQUEST LIST
+# =========================
+
+@app.get("/api/admin/add-money")
+@admin_required
+def admin_add_money_list():
+    status = request.args.get("status", "pending").strip().lower()
+
+    if status not in ("pending", "approved", "rejected", "all"):
+        return jsonify({"error": "Invalid status filter"}), 400
+
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    r.id,
+                    r.member_id,
+                    m.member_id AS public_member_id,
+                    m.name,
+                    m.username,
+                    r.amount,
+                    r.method,
+                    r.transaction_id,
+                    r.status,
+                    r.reviewed_by,
+                    r.reviewed_at,
+                    r.rejection_reason,
+                    r.created_at
+                FROM add_money_requests r
+                JOIN members m ON m.id = r.member_id
+                WHERE (%s = 'all' OR r.status = %s)
+                ORDER BY
+                    CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END,
+                    r.id DESC
+                LIMIT 500
+            """, (status, status))
+
+            rows = cur.fetchall()
+
+    requests_list = []
+
+    for row in rows:
+        item = money_request_dict(row)
+        item["member_id"] = row["public_member_id"]
+        requests_list.append(item)
+
+    return jsonify({
+        "success": True,
+        "requests": requests_list
+    })
+
+
+# =========================
+# ADMIN APPROVE ADD MONEY
+# Credits wallet exactly once
+# =========================
+
+@app.post("/api/admin/add-money/<int:request_id>/approve")
+@admin_required
+def approve_add_money(request_id):
+    admin_username = os.environ.get("ADMIN_USERNAME", "admin")
+
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+
+                cur.execute("""
+                    SELECT *
+                    FROM add_money_requests
+                    WHERE id = %s
+                    FOR UPDATE
+                """, (request_id,))
+
+                money_request = cur.fetchone()
+
+                if not money_request:
+                    return jsonify({
+                        "error": "Add Money request not found"
+                    }), 404
+
+                if money_request["status"] != "pending":
+                    return jsonify({
+                        "error": "This request has already been reviewed"
+                    }), 409
+
+                # Lock wallet row, creating it if necessary.
+                cur.execute("""
+                    INSERT INTO wallets (member_id, balance)
+                    VALUES (%s, 0)
+                    ON CONFLICT (member_id) DO NOTHING
+                """, (money_request["member_id"],))
+
+                cur.execute("""
+                    SELECT balance
+                    FROM wallets
+                    WHERE member_id = %s
+                    FOR UPDATE
+                """, (money_request["member_id"],))
+
+                wallet = cur.fetchone()
+                new_balance = wallet["balance"] + money_request["amount"]
+
+                cur.execute("""
+                    UPDATE wallets
+                    SET balance = %s
+                    WHERE member_id = %s
+                """, (new_balance, money_request["member_id"]))
+
+                cur.execute("""
+                    INSERT INTO wallet_transactions (
+                        member_id,
+                        transaction_type,
+                        amount,
+                        balance_after,
+                        reference_type,
+                        reference_id,
+                        description
+                    )
+                    VALUES (%s, 'credit', %s, %s, 'add_money', %s, %s)
+                """, (
+                    money_request["member_id"],
+                    money_request["amount"],
+                    new_balance,
+                    request_id,
+                    f"Add Money approved via {money_request['method']}"
+                ))
+
+                cur.execute("""
+                    UPDATE add_money_requests
+                    SET status = 'approved',
+                        reviewed_by = %s,
+                        reviewed_at = NOW()
+                    WHERE id = %s
+                      AND status = 'pending'
+                """, (admin_username, request_id))
+
+                if cur.rowcount != 1:
+                    raise RuntimeError("Request approval state changed")
+
+        return jsonify({
+            "success": True,
+            "message": "Request approved and wallet credited",
+            "request_id": request_id,
+            "credited_amount": float(money_request["amount"]),
+            "new_balance": float(new_balance)
+        })
+
+    except psycopg.errors.UniqueViolation:
+        app.logger.exception("Duplicate wallet credit prevented")
+        return jsonify({
+            "error": "This request has already been credited"
+        }), 409
+
+    except Exception:
+        app.logger.exception("Add Money approval failed")
+        return jsonify({"error": "Approval failed"}), 500
+
+
+# =========================
+# ADMIN REJECT ADD MONEY
+# =========================
+
+@app.post("/api/admin/add-money/<int:request_id>/reject")
+@admin_required
+def reject_add_money(request_id):
+    admin_username = os.environ.get("ADMIN_USERNAME", "admin")
+    data = request_json()
+    reason = str(data.get("reason", "")).strip()[:250]
+
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, status
+                FROM add_money_requests
+                WHERE id = %s
+                FOR UPDATE
+            """, (request_id,))
+
+            money_request = cur.fetchone()
+
+            if not money_request:
+                return jsonify({
+                    "error": "Add Money request not found"
+                }), 404
+
+            if money_request["status"] != "pending":
+                return jsonify({
+                    "error": "This request has already been reviewed"
+                }), 409
+
+            cur.execute("""
+                UPDATE add_money_requests
+                SET status = 'rejected',
+                    reviewed_by = %s,
+                    reviewed_at = NOW(),
+                    rejection_reason = %s
+                WHERE id = %s
+                  AND status = 'pending'
+            """, (admin_username, reason or None, request_id))
+
+            if cur.rowcount != 1:
+                return jsonify({
+                    "error": "Request status changed. Refresh and try again."
+                }), 409
+
+    return jsonify({
+        "success": True,
+        "message": "Add Money request rejected"
     })
 
 
