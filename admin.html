@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -41,6 +40,63 @@
     .member-actions button{font-size:11px;padding:9px 12px}
     .message{font-size:12px;margin:10px 0;line-height:1.6}
     .hidden{display:none!important}
+
+    .money-filter{
+      width:100%;
+      padding:12px;
+      border-radius:9px;
+      background:var(--surface2);
+      color:var(--text);
+      border:1px solid var(--border);
+      margin:8px 0;
+    }
+    .money-warning{
+      padding:12px;
+      border-radius:10px;
+      background:rgba(255,193,7,.09);
+      border:1px solid rgba(255,193,7,.3);
+      color:#ffc857;
+      font-size:11px;
+      line-height:1.7;
+      margin:12px 0;
+    }
+    .money-actions{
+      display:flex;
+      gap:7px;
+      flex-wrap:wrap;
+      margin-top:12px;
+    }
+    .money-actions button{
+      flex:1;
+      min-width:100px;
+      font-size:11px;
+    }
+    .money-empty{
+      text-align:center;
+      padding:20px 10px;
+      color:var(--muted);
+      font-size:12px;
+    }
+    .transaction-id{
+      display:block;
+      padding:9px;
+      background:var(--surface);
+      border:1px dashed var(--border);
+      border-radius:8px;
+      color:var(--gold);
+      overflow-wrap:anywhere;
+      margin-top:5px;
+      user-select:text;
+    }
+    .money-count{
+      color:var(--gold);
+      font-size:12px;
+      margin:8px 0;
+    }
+    button:disabled{
+      opacity:.5;
+      cursor:not-allowed;
+    }
   </style>
 </head>
 
@@ -59,8 +115,6 @@
 
 <main class="admin-wrap">
 
-  <!-- ADMIN LOGIN -->
-
   <section id="loginSection" class="admin-login">
     <div class="admin-card">
       <h2>🛡️ ADMIN LOGIN</h2>
@@ -70,19 +124,13 @@
       </p>
 
       <label>Admin Username</label>
-      <input
-        id="adminUsername"
-        autocomplete="username"
-        placeholder="Enter admin username"
-      >
+      <input id="adminUsername" autocomplete="username"
+        placeholder="Enter admin username">
 
       <label>Admin Password</label>
-      <input
-        id="adminPassword"
-        type="password"
+      <input id="adminPassword" type="password"
         autocomplete="current-password"
-        placeholder="Enter admin password"
-      >
+        placeholder="Enter admin password">
 
       <button class="admin-btn" id="loginButton" onclick="adminLogin()">
         Secure Login
@@ -94,8 +142,6 @@
     </div>
   </section>
 
-
-  <!-- ADMIN DASHBOARD -->
 
   <section id="dashboardSection" style="display:none">
 
@@ -110,8 +156,6 @@
       </button>
     </div>
 
-
-    <!-- STATISTICS -->
 
     <div class="admin-stat">
 
@@ -138,8 +182,6 @@
     </div>
 
 
-    <!-- NAVIGATION -->
-
     <div class="admin-nav">
       <button class="active" onclick="showAdminTab('orders',this)">📦 Orders</button>
       <button onclick="showAdminTab('money',this)">💰 Add Money</button>
@@ -164,10 +206,36 @@
 
     <section id="moneyTab" class="admin-section">
       <div class="admin-card">
+
         <h3>💰 Add Money Requests</h3>
-        <div id="moneyList" class="admin-note">
-          Add Money API এখনো সংযুক্ত হয়নি।
+
+        <div class="money-warning">
+          ⚠️ Approve করার আগে অবশ্যই তোমার bKash, Nagad অথবা Rocket অ্যাপে Transaction ID যাচাই করবে।
+          শুধু Transaction ID দেখেই টাকা Approve করবে না।
         </div>
+
+        <label>Request Status</label>
+
+        <select id="moneyStatusFilter" class="money-filter"
+          onchange="loadMoneyRequests()">
+          <option value="pending">Pending Requests</option>
+          <option value="approved">Approved Requests</option>
+          <option value="rejected">Rejected Requests</option>
+          <option value="all">All Requests</option>
+        </select>
+
+        <button class="admin-btn" onclick="loadMoneyRequests()">
+          🔄 Refresh Requests
+        </button>
+
+        <p id="moneyMessage" class="message"></p>
+
+        <p id="moneyCount" class="money-count"></p>
+
+        <div id="moneyList" class="admin-note">
+          Add Money Requests loading...
+        </div>
+
       </div>
     </section>
 
@@ -175,7 +243,6 @@
     <!-- MEMBERS -->
 
     <section id="membersTab" class="admin-section">
-
       <div class="admin-card">
 
         <h3>👥 Member Management</h3>
@@ -185,11 +252,9 @@
         </p>
 
         <div class="search-row">
-          <input
-            id="memberSearch"
+          <input id="memberSearch"
             placeholder="যেমন: NXS-10001"
-            autocomplete="off"
-          >
+            autocomplete="off">
 
           <button class="admin-btn" onclick="searchMembers()">
             Search
@@ -203,7 +268,6 @@
         </div>
 
       </div>
-
     </section>
 
 
@@ -265,6 +329,36 @@ async function api(url, options = {}) {
 }
 
 
+// SAFE HTML
+
+function escapeHTML(value) {
+
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+
+}
+
+
+// DATE FORMAT
+
+function formatDate(value) {
+
+  if (!value) return "N/A";
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) return escapeHTML(value);
+
+  return escapeHTML(date.toLocaleString());
+
+}
+
+
 // =========================
 // ADMIN LOGIN
 // =========================
@@ -289,10 +383,7 @@ async function adminLogin() {
 
     await api("/api/admin/login", {
       method: "POST",
-      body: JSON.stringify({
-        username,
-        password
-      })
+      body: JSON.stringify({ username, password })
     });
 
     adminLoggedIn = true;
@@ -394,6 +485,10 @@ function showAdminTab(tab, button) {
     searchMembers();
   }
 
+  if (tab === "money") {
+    loadMoneyRequests();
+  }
+
 }
 
 
@@ -428,6 +523,18 @@ async function loadDashboard() {
     status.textContent =
       "Server: Online | Database: Connected | Admin: Verified";
 
+    const moneyButton = document.querySelector(
+      '.admin-nav button:nth-child(2)'
+    );
+
+    if (moneyButton) {
+      moneyButton.textContent =
+        "💰 Add Money" +
+        (Number(data.pending_add_money || 0) > 0
+          ? " (" + data.pending_add_money + ")"
+          : "");
+    }
+
   } catch (error) {
 
     status.textContent = error.message;
@@ -444,18 +551,219 @@ async function loadDashboard() {
 
 
 // =========================
-// SAFE HTML TEXT
+// ADD MONEY REQUEST LIST
 // =========================
 
-function escapeHTML(value) {
+async function loadMoneyRequests() {
 
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+  if (!adminLoggedIn) return;
+
+  const list = document.getElementById("moneyList");
+  const message = document.getElementById("moneyMessage");
+  const count = document.getElementById("moneyCount");
+  const filter = document.getElementById("moneyStatusFilter").value;
+
+  list.textContent = "Loading Add Money requests...";
+  message.textContent = "";
+  count.textContent = "";
+
+  try {
+
+    const data = await api(
+      "/api/admin/add-money?status=" + encodeURIComponent(filter)
+    );
+
+    const requests = data.requests || [];
+
+    count.textContent = "Total Requests: " + requests.length;
+
+    if (!requests.length) {
+      list.innerHTML = '<div class="money-empty">এই Filter-এ কোনো Request পাওয়া যায়নি।</div>';
+      return;
+    }
+
+    list.innerHTML = requests.map(item => {
+
+      const pending = item.status === "pending";
+
+      const statusLabel = {
+        pending: '<span class="status">PENDING</span>',
+        approved: '<span class="active-status">APPROVED</span>',
+        rejected: '<span class="banned-status">REJECTED</span>'
+      }[item.status] || escapeHTML(item.status);
+
+      const method = String(item.method || "").toUpperCase();
+
+      return `
+        <div class="admin-item">
+
+          <strong>Request ID:</strong>
+          #${escapeHTML(item.id)}
+          <br>
+
+          <strong>Member ID:</strong>
+          ${escapeHTML(item.member_id)}
+          <br>
+
+          <strong>Name:</strong>
+          ${escapeHTML(item.name)}
+          <br>
+
+          <strong>Username:</strong>
+          ${escapeHTML(item.username)}
+          <br>
+
+          <strong>Amount:</strong>
+          <span style="color:#20d99a;font-weight:bold">
+            ৳${Number(item.amount || 0).toFixed(2)}
+          </span>
+          <br>
+
+          <strong>Payment Method:</strong>
+          ${escapeHTML(method)}
+          <br>
+
+          <strong>Transaction ID:</strong>
+          <span class="transaction-id">${escapeHTML(item.transaction_id)}</span>
+          <br>
+
+          <strong>Submitted:</strong>
+          ${formatDate(item.created_at)}
+          <br>
+
+          <strong>Status:</strong>
+          ${statusLabel}
+
+          ${
+            item.reviewed_by
+            ? `<br><strong>Reviewed By:</strong> ${escapeHTML(item.reviewed_by)}`
+            : ""
+          }
+
+          ${
+            item.reviewed_at
+            ? `<br><strong>Reviewed At:</strong> ${formatDate(item.reviewed_at)}`
+            : ""
+          }
+
+          ${
+            item.rejection_reason
+            ? `<br><strong>Reject Reason:</strong> ${escapeHTML(item.rejection_reason)}`
+            : ""
+          }
+
+          ${
+            pending
+            ? `
+              <div class="money-actions">
+
+                <button
+                  class="admin-btn success-btn"
+                  onclick="reviewMoneyRequest(${Number(item.id)},'approve')">
+                  ✓ Approve
+                </button>
+
+                <button
+                  class="admin-btn danger"
+                  onclick="reviewMoneyRequest(${Number(item.id)},'reject')">
+                  ✕ Reject
+                </button>
+
+              </div>
+            `
+            : ""
+          }
+
+        </div>
+      `;
+
+    }).join("");
+
+  } catch (error) {
+
+    list.textContent = error.message;
+
+  }
+
+}
+
+
+// =========================
+// APPROVE / REJECT REQUEST
+// =========================
+
+async function reviewMoneyRequest(requestId, action) {
+
+  if (!adminLoggedIn) return;
+
+  if (!Number.isInteger(requestId) || requestId < 1) {
+    alert("Invalid request ID");
+    return;
+  }
+
+  let reason = "";
+
+  if (action === "approve") {
+
+    const confirmation = confirm(
+      "তুমি কি নিশ্চিত যে Transaction ID তোমার Payment App-এ যাচাই করেছ?\n\n" +
+      "Approve করলে Member-এর Wallet-এ টাকা যোগ হবে।"
+    );
+
+    if (!confirmation) return;
+
+  } else if (action === "reject") {
+
+    const confirmation = confirm(
+      "এই Add Money Request Reject করতে চাও?"
+    );
+
+    if (!confirmation) return;
+
+    reason = prompt("Reject করার কারণ লিখতে পারো (ঐচ্ছিক):") || "";
+
+  } else {
+    return;
+  }
+
+  const message = document.getElementById("moneyMessage");
+
+  message.textContent = "Processing request...";
+
+  try {
+
+    const endpoint =
+      "/api/admin/add-money/" +
+      requestId + "/" + action;
+
+    const result = await api(endpoint, {
+      method: "POST",
+      body: JSON.stringify({
+        reason: reason.trim()
+      })
+    });
+
+    message.textContent = result.message || "Request updated successfully.";
+
+    alert(
+      action === "approve"
+        ? "Request Approved!\nWallet-এ ৳" +
+          Number(result.credited_amount || 0).toFixed(2) +
+          " যোগ হয়েছে।"
+        : "Request Rejected."
+    );
+
+    await loadMoneyRequests();
+    await loadDashboard();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+    alert(error.message);
+
+    await loadMoneyRequests();
+
+  }
 
 }
 
