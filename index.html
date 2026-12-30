@@ -7,6 +7,123 @@
   <meta name="theme-color" content="#10102b">
   <title>NEXUS STORE</title>
   <link rel="stylesheet" href="/style.css">
+
+  <style>
+    /* Notice banner: 16:9 */
+    .notice {
+      aspect-ratio: 16 / 9;
+      min-height: 150px;
+      max-height: 360px;
+      width: calc(100% - 24px);
+      margin: 12px auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      overflow: hidden;
+      white-space: normal;
+      background:
+        radial-gradient(circle at 50% 50%, #17386a 0%, #0b1734 55%, #080f25 100%);
+      border: 2px solid #278fff;
+      border-radius: 18px;
+      box-shadow: 0 0 18px #168bff55, inset 0 0 20px #168bff18;
+    }
+
+    .notice-brand {
+      color: #ffffff;
+      font-size: clamp(13px, 3vw, 21px);
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .notice-label {
+      color: #65c8ff;
+      font-size: clamp(10px, 2.5vw, 14px);
+      letter-spacing: 3px;
+    }
+
+    .notice-main {
+      font-size: clamp(19px, 5vw, 34px);
+      font-weight: 1000;
+      line-height: 1.3;
+      text-shadow: 0 0 15px currentColor;
+      transition: color .5s, text-shadow .5s;
+    }
+
+    .notice-sub {
+      color: #e5efff;
+      font-size: clamp(10px, 2.8vw, 16px);
+      margin-top: 8px;
+    }
+
+    .notice-footer {
+      color: #75caff;
+      font-size: clamp(8px, 2.3vw, 12px);
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .notice-main.fade {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+
+    /* Two packages per row */
+    .package-list {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 12px !important;
+      width: 100%;
+    }
+
+    .package {
+      width: 100% !important;
+      min-width: 0;
+      display: flex !important;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    .package strong {
+      color: #ffd45c;
+    }
+
+    .scarfall-notice {
+      width: 100%;
+      padding: 20px;
+      margin-top: 15px;
+      border: 1px solid #c49b47;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #292344, #142344);
+      text-align: center;
+      color: #ffe9b4;
+    }
+
+    .scarfall-notice h3 {
+      color: #ffd45c;
+      margin-bottom: 8px;
+    }
+
+    .scarfall-notice p {
+      font-size: 13px;
+    }
+
+    @media(max-width:350px) {
+      .package-list {
+        gap: 7px !important;
+      }
+      .package {
+        padding: 10px !important;
+        font-size: 12px;
+      }
+    }
+  </style>
 </head>
 <body>
 
@@ -24,8 +141,17 @@
   </button>
 </header>
 
+<!-- AUTOMATIC NOTICE BANNER -->
 <div class="notice" id="notice">
-  ⚡ Welcome to NEXUS STORE — Fast & Secure Service
+  <div class="notice-brand">NEXUS STORE</div>
+  <div>
+    <div class="notice-label">PREMIUM NOTICE</div>
+    <div class="notice-main" id="noticeMain">⚡ FAST DELIVERY</div>
+    <div class="notice-sub" id="noticeSub">1–5 Minutes</div>
+  </div>
+  <div class="notice-footer" id="noticeFooter">
+    FAST DELIVERY • SAFE & SECURE • TRUSTED SELLER
+  </div>
 </div>
 
 <main>
@@ -153,9 +279,7 @@
 
 <section id="ordersPage" class="page">
   <h2>📦 My Orders</h2>
-  <div id="orderList" class="empty">
-    No orders yet.
-  </div>
+  <div id="orderList" class="empty">No orders yet.</div>
 </section>
 
 <section id="accountPage" class="page">
@@ -214,21 +338,96 @@ const games = [
   "CapCut Premium","WhatsApp Premium"
 ];
 
+/* COMPLETE PACKAGE LIST */
 const packageData = {
-  "Free Fire":[
-    ["100 Diamonds",40],["310 Diamonds",240],
-    ["520 Diamonds",400],["1060 Diamonds",790]
+  "Free Fire": [
+    ["25 Diamond",21],
+    ["50 Diamond",35],
+    ["100 Diamond",70],
+    ["115 Diamond",77],
+    ["240 Diamond",152],
+    ["355 Diamond",228],
+    ["480 Diamond",303],
+    ["505 Diamond",324],
+    ["610 Diamond",384],
+    ["850 Diamond",526],
+    ["1090 Diamond",687],
+    ["1240 Diamond",754],
+    ["1850 Diamond",1132],
+    ["2530 Diamond",1511],
+    ["5060 Diamond",3026],
+    ["10120 Diamond",6052],
+    ["Weekly Lite",35],
+    ["Weekly Membership",140],
+    ["Monthly Membership",740]
   ],
-  "PUBG Mobile":[
-    ["60 UC",85],["325 UC",420],["660 UC",830]
+
+  "PUBG Mobile": [
+    ["60 UC",119],
+    ["325 UC",594],
+    ["660 UC",1187],
+    ["1800 UC",2963],
+    ["3850 UC",5900],
+    ["8100 UC",11910]
   ],
-  "Blood Strike":[["Small Package",50],["Medium Package",150]],
-  "NEW STATE Mobile":[["Small Package",50],["Large Package",200]],
-  "ScarFall 2.0":[["Starter Package",50],["Premium Package",200]],
-  "Farlight 84":[["Small Package",50],["Large Package",200]],
-  "Ludo King":[["1K Coins",20],["10K Coins",100],["100K Coins",500],["500K Coins",1000]],
-  "CapCut Premium":[["1 Month",150],["3 Months",400]],
-  "WhatsApp Premium":[["Premium Package 1",100],["Premium Package 2",200]]
+
+  "Blood Strike": [
+    ["51 Gold",52],
+    ["105 Gold",100],
+    ["320 Gold",289],
+    ["540 Gold",479],
+    ["1100 Gold",958],
+    ["2260 Gold",1928],
+    ["5800 Gold",5273],
+    ["Strike Pass Elite",423],
+    ["Strike Pass Premium",949]
+  ],
+
+  "NEW STATE Mobile": [
+    ["300 NC",132],
+    ["1580 NC",657],
+    ["3850 NC",1576],
+    ["10230 NC",4072],
+    ["16800 NC",6566],
+    ["35000 NC",13132]
+  ],
+
+  "ScarFall 2.0": [],
+
+  "Farlight 84": [
+    ["30 Diamond",39],
+    ["50 Diamond",65],
+    ["100 Diamond",123],
+    ["165 Diamond",190],
+    ["220 Diamond",254],
+    ["330 Diamond",365],
+    ["880 Diamond",970],
+    ["2240 Diamond",2513],
+    ["4700 Diamond",5033]
+  ],
+
+  "Ludo King": [
+    ["60 Gems",127],
+    ["32.5K Coins",159],
+    ["130K Coins",284],
+    ["100K Coins + 250 Gems",366]
+  ],
+
+  "CapCut Premium": [
+    ["CapCut Pro 1 Month (US Official)",1640],
+    ["CapCut Pro 1 Month (Shared)",569]
+  ],
+
+  "WhatsApp Premium": [
+    ["Personal Plus - 1 Month",347],
+    ["Personal Plus - 3 Months",1041],
+    ["Personal Plus - 6 Months",2082],
+    ["Personal Plus - 12 Months",4164],
+    ["Business Standard - 1 Month",1737],
+    ["Business Plus - 1 Month",5794],
+    ["Business Premium - 1 Month",17384],
+    ["Business Max - 1 Month",57949]
+  ]
 };
 
 let balance = 0;
@@ -248,9 +447,13 @@ function showPage(name) {
     }
   }
 
-  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p =>
+    p.classList.remove("active")
+  );
+
   const page = document.getElementById(name + "Page");
   if (page) page.classList.add("active");
+
   window.scrollTo(0,0);
 }
 
@@ -265,6 +468,7 @@ async function apiRequest(url, options = {}) {
   });
 
   let data = {};
+
   try {
     data = await response.json();
   } catch (error) {
@@ -272,7 +476,10 @@ async function apiRequest(url, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data.message || data.error || "Request failed. Please try again.");
+    throw new Error(
+      data.message || data.error ||
+      "Request failed. Please try again."
+    );
   }
 
   return data;
@@ -284,9 +491,14 @@ function formatMoney(amount) {
 }
 
 function updateBalance() {
-  document.getElementById("headerBalance").textContent = formatMoney(balance);
-  document.getElementById("walletBalance").textContent = formatMoney(balance);
-  document.getElementById("walletAvailable").textContent = formatMoney(balance);
+  document.getElementById("headerBalance").textContent =
+    formatMoney(balance);
+
+  document.getElementById("walletBalance").textContent =
+    formatMoney(balance);
+
+  document.getElementById("walletAvailable").textContent =
+    formatMoney(balance);
 }
 
 function updateAccountUI() {
@@ -350,23 +562,22 @@ async function loadMember() {
 }
 
 async function refreshMember() {
-  try {
-    await loadMember();
+  await loadMember();
 
-    if (currentMember) {
-      notify("Account refreshed successfully.");
-    } else {
-      notify("Please login again.");
-      showPage("login");
-    }
-  } catch (error) {
-    notify(error.message);
+  if (currentMember) {
+    notify("Account refreshed successfully.");
+  } else {
+    notify("Please login again.");
+    showPage("login");
   }
 }
 
 async function login() {
-  const username = document.getElementById("loginUsername").value.trim();
-  const password = document.getElementById("loginPassword").value;
+  const username =
+    document.getElementById("loginUsername").value.trim();
+
+  const password =
+    document.getElementById("loginPassword").value;
 
   if (!username || !password) {
     return notify("Enter username and password.");
@@ -385,12 +596,15 @@ async function login() {
     await loadMember();
 
     if (!currentMember) {
-      throw new Error("Login succeeded but account information could not be loaded.");
+      throw new Error(
+        "Login succeeded but account information could not be loaded."
+      );
     }
 
     document.getElementById("loginPassword").value = "";
     notify("Login successful. Welcome to NEXUS STORE!");
     showPage("account");
+
   } catch (error) {
     notify(error.message);
   } finally {
@@ -400,9 +614,14 @@ async function login() {
 }
 
 async function register() {
-  const name = document.getElementById("registerName").value.trim();
-  const username = document.getElementById("registerUsername").value.trim();
-  const password = document.getElementById("registerPassword").value;
+  const name =
+    document.getElementById("registerName").value.trim();
+
+  const username =
+    document.getElementById("registerUsername").value.trim();
+
+  const password =
+    document.getElementById("registerPassword").value;
 
   if (!name || !username || !password) {
     return notify("Please fill in all fields.");
@@ -425,12 +644,16 @@ async function register() {
     await loadMember();
 
     if (!currentMember) {
-      throw new Error("Account created, but automatic login failed. Please login.");
+      throw new Error(
+        "Account created, but automatic login failed. Please login."
+      );
     }
 
     document.getElementById("registerPassword").value = "";
+
     notify("Account created successfully! Starting balance: ৳0.");
     showPage("account");
+
   } catch (error) {
     notify(error.message);
   } finally {
@@ -446,22 +669,45 @@ async function logout() {
       body: JSON.stringify({})
     });
   } catch (error) {
-    // Local account display is cleared even if the server request fails.
+    // Clear local account display.
   }
 
   currentMember = null;
   balance = 0;
+
   updateAccountUI();
   notify("You have been logged out.");
   showPage("home");
 }
 
+/* OPEN GAME AND SHOW PACKAGES */
 function openGame(name) {
   selectedGame = name;
+
   document.getElementById("selectedGame").textContent = name;
 
   const list = document.getElementById("packages");
   list.innerHTML = "";
+
+  if (name === "ScarFall 2.0") {
+    const notice = document.createElement("div");
+    notice.className = "scarfall-notice";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Official BD Price Available Na";
+
+    const message = document.createElement("p");
+    message.textContent = "Price Confirm Kore Update Hobe";
+
+    const status = document.createElement("p");
+    status.textContent = "Ordering temporarily unavailable.";
+
+    notice.append(heading, message, status);
+    list.appendChild(notice);
+
+    showPage("details");
+    return;
+  }
 
   (packageData[name] || []).forEach(item => {
     const button = document.createElement("button");
@@ -475,6 +721,7 @@ function openGame(name) {
 
     button.append(title, price);
     button.onclick = () => openCheckout(item);
+
     list.appendChild(button);
   });
 
@@ -484,23 +731,30 @@ function openGame(name) {
 function openCheckout(item) {
   selectedPackage = item;
 
-  document.getElementById("checkoutPackage").textContent = item[0];
-  document.getElementById("checkoutPrice").textContent = formatMoney(item[1]);
+  document.getElementById("checkoutPackage").textContent =
+    item[0];
+
+  document.getElementById("checkoutPrice").textContent =
+    formatMoney(item[1]);
 
   const labels = {
-    "Free Fire":"Player UID *",
-    "PUBG Mobile":"Character ID *",
-    "Blood Strike":"Player ID *",
-    "NEW STATE Mobile":"Character ID *",
-    "ScarFall 2.0":"Player ID *",
-    "Farlight 84":"Player ID *",
-    "Ludo King":"Player ID *",
-    "CapCut Premium":"Gmail *",
-    "WhatsApp Premium":"WhatsApp Number *"
+    "Free Fire": "Player UID *",
+    "PUBG Mobile": "Character ID *",
+    "Blood Strike": "Player ID *",
+    "NEW STATE Mobile": "Character ID *",
+    "ScarFall 2.0": "Player ID *",
+    "Farlight 84": "Player ID *",
+    "Ludo King": "Player ID *",
+    "CapCut Premium": "Gmail *",
+    "WhatsApp Premium": "WhatsApp Number *"
   };
 
-  document.getElementById("playerLabel").textContent = labels[selectedGame];
-  document.getElementById("playerInput").placeholder = labels[selectedGame];
+  document.getElementById("playerLabel").textContent =
+    labels[selectedGame];
+
+  document.getElementById("playerInput").placeholder =
+    labels[selectedGame];
+
   document.getElementById("playerInput").value = "";
   document.getElementById("playerMessage").textContent = "";
 
@@ -508,9 +762,12 @@ function openCheckout(item) {
 }
 
 function checkPlayer() {
-  const value = document.getElementById("playerInput").value.trim();
+  const value =
+    document.getElementById("playerInput").value.trim();
 
-  if (!value) return notify("Please enter your ID first.");
+  if (!value) {
+    return notify("Please enter your ID first.");
+  }
 
   notify("Demo: ID check is not connected yet.");
 }
@@ -522,19 +779,23 @@ function placeOrder() {
     return;
   }
 
-  const player = document.getElementById("playerInput").value.trim();
+  const player =
+    document.getElementById("playerInput").value.trim();
 
   if (!player) {
     return notify("Please enter the required details.");
   }
 
-  const payment = document.querySelector('input[name="payment"]:checked').value;
+  const payment =
+    document.querySelector('input[name="payment"]:checked').value;
 
   if (payment === "wallet" && balance < selectedPackage[1]) {
     return notify("Insufficient wallet balance.");
   }
 
-  notify("Order system is not connected to the server yet. No money was deducted.");
+  notify(
+    "Order system is not connected to the server yet. No money was deducted."
+  );
 }
 
 function renderOrders() {
@@ -550,8 +811,10 @@ function renderOrders() {
   orders.forEach(order => {
     const item = document.createElement("div");
     item.className = "order-item";
+
     item.textContent =
       `${order.game} — ${order.pack} — ${formatMoney(order.price)} — ${order.status}`;
+
     list.appendChild(item);
   });
 }
@@ -563,7 +826,9 @@ function selectAmount(amount) {
 
 function selectMethod(method) {
   selectedPaymentMethod = method;
-  document.getElementById("selectedMethod").textContent = "Selected: " + method;
+
+  document.getElementById("selectedMethod").textContent =
+    "Selected: " + method;
 }
 
 function requestMoney() {
@@ -573,7 +838,8 @@ function requestMoney() {
     return;
   }
 
-  const amount = Number(document.getElementById("customAmount").value);
+  const amount =
+    Number(document.getElementById("customAmount").value);
 
   if (!amount || amount <= 0) {
     return notify("Enter a valid amount.");
@@ -583,18 +849,22 @@ function requestMoney() {
     return notify("Select a payment method.");
   }
 
-  notify("Add Money backend is not connected yet. No payment was processed.");
+  notify(
+    "Add Money backend is not connected yet. No payment was processed."
+  );
 }
 
 function notify(message) {
   const box = document.getElementById("messageBox");
+
   box.textContent = message;
   box.classList.add("show");
 
   setTimeout(() => box.classList.remove("show"), 2800);
 }
 
-document.getElementById("allGames").innerHTML = "";
+/* ALL GAMES PAGE */
+const allGames = document.getElementById("allGames");
 
 games.forEach(name => {
   const button = document.createElement("button");
@@ -610,28 +880,83 @@ games.forEach(name => {
   button.append(icon, title);
   button.onclick = () => openGame(name);
 
-  document.getElementById("allGames").appendChild(button);
+  allGames.appendChild(button);
 });
 
-let notices = [
-  "⚡ Welcome to NEXUS STORE — Fast & Secure Service",
-  "💎 Explore our premium packages",
-  "🛡️ Secure service experience"
+/* FOUR AUTOMATIC NOTICES */
+const notices = [
+  {
+    heading: "⚡ FAST DELIVERY",
+    sub: "1–5 Minutes",
+    footer: "Please Wait Patiently After Payment"
+  },
+  {
+    heading: "CHECK YOUR PLAYER UID",
+    sub: "Wrong UID = No Refund",
+    footer: "CHECK TWICE • ORDER ONCE"
+  },
+  {
+    heading: "PAYMENT METHODS",
+    sub: "bKash • Nagad • Rocket",
+    footer: "SEND SCREENSHOT AFTER PAYMENT"
+  },
+  {
+    heading: "💎 ALL PACKAGES 5% OFF",
+    sub: "LIMITED TIME OFFER",
+    footer: "FAST DELIVERY • SAFE & TRUSTED"
+  }
+];
+
+const premiumColors = [
+  "#55C8FF",
+  "#C18AFF",
+  "#FFD45C",
+  "#52F5D0",
+  "#FF79B5"
 ];
 
 let noticeIndex = 0;
+let colorIndex = 0;
 
-setInterval(() => {
+function updateNotice() {
+  const main = document.getElementById("noticeMain");
+  const sub = document.getElementById("noticeSub");
+  const footer = document.getElementById("noticeFooter");
+
+  main.classList.add("fade");
+
+  setTimeout(() => {
+    const current = notices[noticeIndex];
+
+    main.textContent = current.heading;
+    sub.textContent = current.sub;
+    footer.textContent = current.footer;
+
+    main.style.color = premiumColors[colorIndex];
+    main.classList.remove("fade");
+  }, 250);
+
   noticeIndex = (noticeIndex + 1) % notices.length;
-  document.getElementById("notice").textContent = notices[noticeIndex];
-}, 4000);
+}
 
+/* Notice changes every 4 seconds */
+setInterval(updateNotice, 4000);
+
+/* Premium text color changes every 2 seconds */
+setInterval(() => {
+  colorIndex = (colorIndex + 1) % premiumColors.length;
+
+  document.getElementById("noticeMain").style.color =
+    premiumColors[colorIndex];
+}, 2000);
+
+/* INITIAL LOAD */
 balance = 0;
 updateBalance();
 renderOrders();
 updateAccountUI();
 
-// Check existing server login when the website opens.
+/* Check existing server login when website opens */
 loadMember();
 </script>
 
