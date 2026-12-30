@@ -25,6 +25,7 @@ MEMBER_SESSION_DAYS = 365
 ADMIN_SESSION_HOURS = 12
 
 PAYMENT_METHODS = ("bkash", "nagad", "rocket")
+MIN_ADD_MONEY_AMOUNT = Decimal("200.00")
 MAX_ADD_MONEY_AMOUNT = Decimal("100000.00")
 
 _schema_ready = False
@@ -136,8 +137,6 @@ def create_tables():
                     )
                 """)
 
-                # Prevent reuse of the same Transaction ID
-                # for the same payment method.
                 cur.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS
                     idx_add_money_unique_transaction
@@ -156,7 +155,6 @@ def create_tables():
                     ON add_money_requests(status, id DESC)
                 """)
 
-                # Wallet ledger.
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS wallet_transactions (
                         id BIGSERIAL PRIMARY KEY,
@@ -200,7 +198,6 @@ def prepare_database():
         create_tables()
 
 
-# Basic same-origin protection for browser requests.
 @app.before_request
 def check_request_origin():
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
@@ -640,6 +637,7 @@ def get_payment_methods():
 # =========================
 # MEMBER ADD MONEY REQUEST
 # Transaction ID only
+# Minimum amount: ৳200
 # =========================
 
 @app.post("/api/add-money/request")
@@ -666,9 +664,14 @@ def create_add_money_request():
     if not amount.is_finite():
         return jsonify({"error": "Invalid amount"}), 400
 
-    if amount < Decimal("1.00") or amount > MAX_ADD_MONEY_AMOUNT:
+    if amount < MIN_ADD_MONEY_AMOUNT:
         return jsonify({
-            "error": "Amount must be between 1 and 100000"
+            "error": "রিকোয়েস্ট দেওয়া যাবে না। সর্বনিম্ন Add Money ২০০ টাকা।"
+        }), 400
+
+    if amount > MAX_ADD_MONEY_AMOUNT:
+        return jsonify({
+            "error": "সর্বোচ্চ Add Money ১০০০০০ টাকা।"
         }), 400
 
     if amount.quantize(Decimal("0.01")) != amount:
@@ -942,7 +945,6 @@ def approve_add_money(request_id):
                         "error": "This request has already been reviewed"
                     }), 409
 
-                # Lock wallet row, creating it if necessary.
                 cur.execute("""
                     INSERT INTO wallets (member_id, balance)
                     VALUES (%s, 0)
