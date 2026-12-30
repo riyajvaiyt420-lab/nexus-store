@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -9,7 +8,6 @@
   <link rel="stylesheet" href="/style.css">
 
   <style>
-    /* Notice banner: 16:9 */
     .notice {
       aspect-ratio: 16 / 9;
       min-height: 150px;
@@ -70,7 +68,6 @@
       transform: translateY(5px);
     }
 
-    /* Two packages per row */
     .package-list {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -114,10 +111,57 @@
       font-size: 13px;
     }
 
+    .payment-info {
+      padding: 15px;
+      margin: 12px 0;
+      border: 1px solid #278fff;
+      border-radius: 12px;
+      background: #151936;
+      color: #ffffff;
+      overflow-wrap: anywhere;
+    }
+
+    .payment-info strong {
+      color: #ffd45c;
+      font-size: 20px;
+    }
+
+    .request-item {
+      padding: 15px;
+      margin: 10px 0;
+      border: 1px solid #35446a;
+      border-radius: 12px;
+      background: #151936;
+      overflow-wrap: anywhere;
+    }
+
+    .request-item p {
+      margin: 5px 0;
+    }
+
+    .status-pending {
+      color: #ffd45c;
+    }
+
+    .status-approved {
+      color: #52f5a0;
+    }
+
+    .status-rejected {
+      color: #ff7474;
+    }
+
+    .money-warning {
+      color: #ffd45c;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+
     @media(max-width:350px) {
       .package-list {
         gap: 7px !important;
       }
+
       .package {
         padding: 10px !important;
         font-size: 12px;
@@ -125,6 +169,7 @@
     }
   </style>
 </head>
+
 <body>
 
 <header class="topbar">
@@ -135,6 +180,7 @@
       <small>PREMIUM DIGITAL STORE</small>
     </div>
   </div>
+
   <button class="wallet" onclick="showPage('wallet')">
     <small>WALLET BALANCE</small>
     <strong id="headerBalance">৳0</strong>
@@ -144,11 +190,13 @@
 <!-- AUTOMATIC NOTICE BANNER -->
 <div class="notice" id="notice">
   <div class="notice-brand">NEXUS STORE</div>
+
   <div>
     <div class="notice-label">PREMIUM NOTICE</div>
     <div class="notice-main" id="noticeMain">⚡ FAST DELIVERY</div>
     <div class="notice-sub" id="noticeSub">1–5 Minutes</div>
   </div>
+
   <div class="notice-footer" id="noticeFooter">
     FAST DELIVERY • SAFE & SECURE • TRUSTED SELLER
   </div>
@@ -173,33 +221,44 @@
     <button class="game" onclick="openGame('Free Fire')">
       <div class="game-icon">🔥</div><b>Free Fire</b>
     </button>
+
     <button class="game" onclick="openGame('PUBG Mobile')">
       <div class="game-icon">🎯</div><b>PUBG Mobile</b>
     </button>
+
     <button class="game" onclick="openGame('Blood Strike')">
       <div class="game-icon">🩸</div><b>Blood Strike</b>
     </button>
+
     <button class="game" onclick="openGame('NEW STATE Mobile')">
       <div class="game-icon">🚀</div><b>NEW STATE</b>
     </button>
+
     <button class="game" onclick="openGame('ScarFall 2.0')">
       <div class="game-icon">⚔️</div><b>ScarFall 2.0</b>
     </button>
+
     <button class="game" onclick="openGame('Farlight 84')">
       <div class="game-icon">🌌</div><b>Farlight 84</b>
     </button>
+
     <button class="game" onclick="openGame('Ludo King')">
       <div class="game-icon">🎲</div><b>Ludo King</b>
     </button>
+
     <button class="game" onclick="openGame('CapCut Premium')">
       <div class="game-icon">✂️</div><b>CapCut Premium</b>
     </button>
+
     <button class="game" onclick="openGame('WhatsApp Premium')">
       <div class="game-icon">💬</div><b>WhatsApp Premium</b>
     </button>
   </div>
 
-  <div class="section-heading"><h3>🏆 Leaderboard</h3></div>
+  <div class="section-heading">
+    <h3>🏆 Leaderboard</h3>
+  </div>
+
   <div class="leaderboard">
     <div>🥇 Member 01 <b>৳1200</b></div>
     <div>🥈 Member 02 <b>৳900</b></div>
@@ -230,51 +289,132 @@
 <section id="checkoutPage" class="page">
   <button class="back" onclick="showPage('details')">← Back</button>
   <h2>ORDER DETAILS</h2>
+
   <div class="checkout-card">
     <h3 id="checkoutPackage">Selected Package</h3>
     <h2 id="checkoutPrice">৳0</h2>
+
     <label id="playerLabel">Player UID *</label>
     <input id="playerInput" placeholder="Enter Player UID">
-    <button class="secondary" onclick="checkPlayer()">Check Player ID</button>
+
+    <button class="secondary" onclick="checkPlayer()">
+      Check Player ID
+    </button>
+
     <p id="playerMessage"></p>
 
     <h3>SELECT PAYMENT METHOD</h3>
+
     <div class="payment-option">
-      <label><input type="radio" name="payment" value="wallet" checked> Wallet Pay</label>
+      <label>
+        <input type="radio" name="payment" value="wallet" checked>
+        Wallet Pay
+      </label>
       <strong id="walletAvailable">৳0</strong>
     </div>
+
     <div class="payment-option">
-      <label><input type="radio" name="payment" value="instant"> Instant Payment</label>
+      <label>
+        <input type="radio" name="payment" value="instant">
+        Instant Payment
+      </label>
       <span>bKash • Nagad • Rocket</span>
     </div>
+
     <button class="primary" onclick="placeOrder()">Continue</button>
   </div>
 </section>
 
+<!-- ADD MONEY -->
 <section id="walletPage" class="page">
   <h2>💰 My Wallet</h2>
+
   <div class="balance-card">
     <small>Your available balance</small>
     <h1 id="walletBalance">৳0</h1>
   </div>
+
   <h3>Add Money</h3>
+
+  <p class="money-warning">
+    সর্বনিম্ন ৳২০০ এবং সর্বোচ্চ ৳১,০০,০০০।
+  </p>
+
   <div class="amounts">
-    <button onclick="selectAmount(50)">৳50</button>
-    <button onclick="selectAmount(100)">৳100</button>
     <button onclick="selectAmount(200)">৳200</button>
     <button onclick="selectAmount(500)">৳500</button>
     <button onclick="selectAmount(1000)">৳1000</button>
+    <button onclick="selectAmount(2000)">৳2000</button>
+    <button onclick="selectAmount(5000)">৳5000</button>
   </div>
-  <input id="customAmount" type="number" min="1" placeholder="Enter amount">
+
+  <input
+    id="customAmount"
+    type="number"
+    min="200"
+    max="100000"
+    step="1"
+    placeholder="Enter amount"
+  >
+
   <h3>Select Payment Method</h3>
+
   <div class="methods">
     <button onclick="selectMethod('bKash')">bKash</button>
     <button onclick="selectMethod('Nagad')">Nagad</button>
     <button onclick="selectMethod('Rocket')">Rocket</button>
   </div>
+
   <p id="selectedMethod">No method selected</p>
-  <button class="primary" onclick="requestMoney()">Add Money Request</button>
-  <p class="hint">Demo mode: No real payment will be processed.</p>
+
+  <div id="paymentInfo" class="payment-info" style="display:none">
+    <p>Payment Method: <b id="paymentMethodName"></b></p>
+    <p>Send Money Number:</p>
+    <strong id="paymentNumber"></strong>
+
+    <p id="paymentAvailability"></p>
+
+    <button class="secondary" onclick="copyPaymentNumber()">
+      Copy Number
+    </button>
+  </div>
+
+  <label>Transaction ID *</label>
+
+  <input
+    id="transactionId"
+    type="text"
+    placeholder="Enter Transaction ID"
+    autocomplete="off"
+  >
+
+  <p class="hint">
+    টাকা পাঠানোর পর শুধু Transaction ID জমা দিন।
+    Sender Number প্রয়োজন নেই।
+  </p>
+
+  <button
+    class="primary"
+    id="moneyRequestButton"
+    onclick="requestMoney()"
+  >
+    Add Money Request
+  </button>
+
+  <p class="hint">
+    Admin পেমেন্ট যাচাই করে Approve করলে Wallet Balance বাড়বে।
+  </p>
+
+  <div class="section-heading">
+    <h3>📋 Add Money History</h3>
+    <button class="secondary" onclick="loadMoneyRequests()">
+      Refresh
+    </button>
+  </div>
+
+  <div id="moneyRequestList" class="empty">
+    No requests yet.
+  </div>
 </section>
 
 <section id="ordersPage" class="page">
@@ -284,6 +424,7 @@
 
 <section id="accountPage" class="page">
   <h2>👤 My Account</h2>
+
   <div class="account-card">
     <div class="avatar">N</div>
     <h3 id="memberName">Guest Member</h3>
@@ -304,29 +445,84 @@
 
 <section id="loginPage" class="page">
   <h2>Member Login</h2>
-  <input id="loginUsername" placeholder="Username" autocomplete="username">
-  <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password">
-  <button class="primary" id="loginButton" onclick="login()">Login</button>
-  <p>Don't have an account? <a onclick="showPage('register')">Register</a></p>
+
+  <input
+    id="loginUsername"
+    placeholder="Username"
+    autocomplete="username"
+  >
+
+  <input
+    id="loginPassword"
+    type="password"
+    placeholder="Password"
+    autocomplete="current-password"
+  >
+
+  <button class="primary" id="loginButton" onclick="login()">
+    Login
+  </button>
+
+  <p>
+    Don't have an account?
+    <a onclick="showPage('register')">Register</a>
+  </p>
 </section>
 
 <section id="registerPage" class="page">
   <h2>Create Account</h2>
-  <input id="registerName" placeholder="Your Name" autocomplete="name">
-  <input id="registerUsername" placeholder="Choose Username" autocomplete="username">
-  <input id="registerPassword" type="password" placeholder="Create Password" autocomplete="new-password">
-  <button class="primary" id="registerButton" onclick="register()">Register</button>
-  <p>Already registered? <a onclick="showPage('login')">Login</a></p>
+
+  <input
+    id="registerName"
+    placeholder="Your Name"
+    autocomplete="name"
+  >
+
+  <input
+    id="registerUsername"
+    placeholder="Choose Username"
+    autocomplete="username"
+  >
+
+  <input
+    id="registerPassword"
+    type="password"
+    placeholder="Create Password"
+    autocomplete="new-password"
+  >
+
+  <button class="primary" id="registerButton" onclick="register()">
+    Register
+  </button>
+
+  <p>
+    Already registered?
+    <a onclick="showPage('login')">Login</a>
+  </p>
 </section>
 
 </main>
 
 <nav class="bottom-nav">
-  <button onclick="showPage('home')">⌂<small>Home</small></button>
-  <button onclick="showPage('games')">🎮<small>Games</small></button>
-  <button class="add-button" onclick="showPage('wallet')">＋<small>Add Money</small></button>
-  <button onclick="showPage('orders')">📦<small>Orders</small></button>
-  <button onclick="showPage('account')">👤<small>Account</small></button>
+  <button onclick="showPage('home')">
+    ⌂<small>Home</small>
+  </button>
+
+  <button onclick="showPage('games')">
+    🎮<small>Games</small>
+  </button>
+
+  <button class="add-button" onclick="showPage('wallet')">
+    ＋<small>Add Money</small>
+  </button>
+
+  <button onclick="showPage('orders')">
+    📦<small>Orders</small>
+  </button>
+
+  <button onclick="showPage('account')">
+    👤<small>Account</small>
+  </button>
 </nav>
 
 <div id="messageBox" class="message"></div>
@@ -438,6 +634,14 @@ let selectedPaymentMethod = "";
 let orders = [];
 let currentMember = null;
 
+let paymentMethods = [];
+let selectedPaymentNumber = "";
+let paymentAvailable = false;
+let moneyRequestBusy = false;
+
+const MIN_ADD_MONEY = 200;
+const MAX_ADD_MONEY = 100000;
+
 function showPage(name) {
   if (name === "wallet" || name === "orders") {
     if (!currentMember) {
@@ -452,9 +656,15 @@ function showPage(name) {
   );
 
   const page = document.getElementById(name + "Page");
+
   if (page) page.classList.add("active");
 
   window.scrollTo(0,0);
+
+  if (name === "wallet" && currentMember) {
+    loadPaymentMethods();
+    loadMoneyRequests();
+  }
 }
 
 async function apiRequest(url, options = {}) {
@@ -518,8 +728,12 @@ function updateAccountUI() {
     guestButtons.style.display = "none";
     loggedInButtons.style.display = "block";
   } else {
-    document.getElementById("memberName").textContent = "Guest Member";
-    document.getElementById("memberUsername").textContent = "@guest";
+    document.getElementById("memberName").textContent =
+      "Guest Member";
+
+    document.getElementById("memberUsername").textContent =
+      "@guest";
+
     document.getElementById("memberId").textContent = "";
 
     guestButtons.style.display = "block";
@@ -584,6 +798,7 @@ async function login() {
   }
 
   const button = document.getElementById("loginButton");
+
   button.disabled = true;
   button.textContent = "Logging in...";
 
@@ -602,6 +817,7 @@ async function login() {
     }
 
     document.getElementById("loginPassword").value = "";
+
     notify("Login successful. Welcome to NEXUS STORE!");
     showPage("account");
 
@@ -632,6 +848,7 @@ async function register() {
   }
 
   const button = document.getElementById("registerButton");
+
   button.disabled = true;
   button.textContent = "Creating account...";
 
@@ -669,11 +886,28 @@ async function logout() {
       body: JSON.stringify({})
     });
   } catch (error) {
-    // Clear local account display.
+    notify(error.message);
+    return;
   }
 
   currentMember = null;
   balance = 0;
+
+  selectedPaymentMethod = "";
+  selectedPaymentNumber = "";
+  paymentAvailable = false;
+  paymentMethods = [];
+
+  document.getElementById("customAmount").value = "";
+  document.getElementById("transactionId").value = "";
+
+  document.getElementById("paymentInfo").style.display = "none";
+
+  document.getElementById("selectedMethod").textContent =
+    "No method selected";
+
+  document.getElementById("moneyRequestList").textContent =
+    "No requests yet.";
 
   updateAccountUI();
   notify("You have been logged out.");
@@ -819,19 +1053,94 @@ function renderOrders() {
   });
 }
 
+/* ADD MONEY SYSTEM */
+
 function selectAmount(amount) {
   selectedAmount = amount;
   document.getElementById("customAmount").value = amount;
 }
 
+async function loadPaymentMethods() {
+  try {
+    const data = await apiRequest("/api/payment-methods");
+
+    paymentMethods = Array.isArray(data.methods)
+      ? data.methods
+      : [];
+
+    if (selectedPaymentMethod) {
+      selectMethod(selectedPaymentMethod);
+    }
+
+  } catch (error) {
+    paymentMethods = [];
+    paymentAvailable = false;
+    selectedPaymentNumber = "";
+
+    document.getElementById("paymentInfo").style.display = "none";
+
+    notify("Payment methods could not be loaded.");
+  }
+}
+
 function selectMethod(method) {
   selectedPaymentMethod = method;
+  selectedPaymentNumber = "";
+  paymentAvailable = false;
 
   document.getElementById("selectedMethod").textContent =
     "Selected: " + method;
+
+  const payment = paymentMethods.find(item =>
+    String(item.method || "").toLowerCase() ===
+    method.toLowerCase()
+  );
+
+  const info = document.getElementById("paymentInfo");
+  const number = document.getElementById("paymentNumber");
+  const availability = document.getElementById("paymentAvailability");
+
+  document.getElementById("paymentMethodName").textContent = method;
+
+  info.style.display = "block";
+
+  if (!payment || !payment.number || !payment.available) {
+    number.textContent = "Unavailable";
+
+    availability.textContent =
+      "এই পেমেন্ট মেথডটি বর্তমানে বন্ধ আছে।";
+
+    availability.style.color = "#ff7474";
+    return;
+  }
+
+  selectedPaymentNumber = String(payment.number);
+  paymentAvailable = true;
+
+  number.textContent = selectedPaymentNumber;
+
+  availability.textContent =
+    "নম্বরটি যাচাই করে টাকা পাঠান।";
+
+  availability.style.color = "#52f5a0";
 }
 
-function requestMoney() {
+async function copyPaymentNumber() {
+  if (!paymentAvailable || !selectedPaymentNumber) {
+    return notify("Payment number unavailable.");
+  }
+
+  try {
+    await navigator.clipboard.writeText(selectedPaymentNumber);
+    notify("Payment number copied.");
+  } catch (error) {
+    notify("Number: " + selectedPaymentNumber);
+  }
+}
+
+async function requestMoney() {
+  if (moneyRequestBusy) return;
+
   if (!currentMember) {
     notify("Please login first.");
     showPage("login");
@@ -841,18 +1150,147 @@ function requestMoney() {
   const amount =
     Number(document.getElementById("customAmount").value);
 
-  if (!amount || amount <= 0) {
-    return notify("Enter a valid amount.");
+  const transactionId =
+    document.getElementById("transactionId").value.trim();
+
+  if (!Number.isFinite(amount) || !Number.isInteger(amount)) {
+    return notify("সঠিক টাকার পরিমাণ লিখুন।");
+  }
+
+  if (amount < MIN_ADD_MONEY) {
+    return notify(
+      "রিকোয়েস্ট দেওয়া যাবে না। সর্বনিম্ন Add Money ২০০ টাকা।"
+    );
+  }
+
+  if (amount > MAX_ADD_MONEY) {
+    return notify(
+      "রিকোয়েস্ট দেওয়া যাবে না। সর্বোচ্চ Add Money ১,০০,০০০ টাকা।"
+    );
   }
 
   if (!selectedPaymentMethod) {
-    return notify("Select a payment method.");
+    return notify("Payment method নির্বাচন করুন।");
   }
 
-  notify(
-    "Add Money backend is not connected yet. No payment was processed."
-  );
+  if (!paymentAvailable || !selectedPaymentNumber) {
+    return notify("এই Payment method বর্তমানে চালু নেই।");
+  }
+
+  if (!transactionId) {
+    return notify("Transaction ID লিখুন।");
+  }
+
+  const button = document.getElementById("moneyRequestButton");
+
+  moneyRequestBusy = true;
+  button.disabled = true;
+  button.textContent = "Submitting Request...";
+
+  try {
+    const data = await apiRequest("/api/add-money/request", {
+      method: "POST",
+      body: JSON.stringify({
+        amount: amount,
+        method: selectedPaymentMethod,
+        transaction_id: transactionId
+      })
+    });
+
+    document.getElementById("customAmount").value = "";
+    document.getElementById("transactionId").value = "";
+
+    selectedAmount = 0;
+
+    notify(
+      data.message ||
+      "Request submitted. Admin approval pending."
+    );
+
+    await loadMoneyRequests();
+    await loadMember();
+
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    moneyRequestBusy = false;
+    button.disabled = false;
+    button.textContent = "Add Money Request";
+  }
 }
+
+async function loadMoneyRequests() {
+  if (!currentMember) return;
+
+  const list = document.getElementById("moneyRequestList");
+
+  try {
+    const data = await apiRequest("/api/add-money/requests");
+
+    const requests = Array.isArray(data.requests)
+      ? data.requests
+      : [];
+
+    list.innerHTML = "";
+
+    if (!requests.length) {
+      list.textContent = "No requests yet.";
+      return;
+    }
+
+    requests.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "request-item";
+
+      const heading = document.createElement("h3");
+      heading.textContent = formatMoney(item.amount);
+
+      const method = document.createElement("p");
+      method.textContent = "Method: " + (item.method || "");
+
+      const trx = document.createElement("p");
+      trx.textContent =
+        "Transaction ID: " + (item.transaction_id || "");
+
+      const status = document.createElement("p");
+
+      const statusValue =
+        String(item.status || "pending").toLowerCase();
+
+      status.textContent = "Status: " + statusValue.toUpperCase();
+
+      if (statusValue === "approved") {
+        status.className = "status-approved";
+      } else if (statusValue === "rejected") {
+        status.className = "status-rejected";
+      } else {
+        status.className = "status-pending";
+      }
+
+      card.append(heading, method, trx, status);
+
+      if (item.created_at) {
+        const date = document.createElement("p");
+        date.textContent = "Date: " + item.created_at;
+        card.appendChild(date);
+      }
+
+      if (item.rejection_reason) {
+        const reason = document.createElement("p");
+        reason.textContent = "Reason: " + item.rejection_reason;
+        reason.className = "status-rejected";
+        card.appendChild(reason);
+      }
+
+      list.appendChild(card);
+    });
+
+  } catch (error) {
+    list.textContent = "Request history load করা যায়নি।";
+  }
+}
+
+let messageTimer;
 
 function notify(message) {
   const box = document.getElementById("messageBox");
@@ -860,7 +1298,11 @@ function notify(message) {
   box.textContent = message;
   box.classList.add("show");
 
-  setTimeout(() => box.classList.remove("show"), 2800);
+  clearTimeout(messageTimer);
+
+  messageTimer = setTimeout(() => {
+    box.classList.remove("show");
+  }, 4000);
 }
 
 /* ALL GAMES PAGE */
@@ -898,7 +1340,7 @@ const notices = [
   {
     heading: "PAYMENT METHODS",
     sub: "bKash • Nagad • Rocket",
-    footer: "SEND SCREENSHOT AFTER PAYMENT"
+    footer: "SUBMIT TRANSACTION ID AFTER PAYMENT"
   },
   {
     heading: "💎 ALL PACKAGES 5% OFF",
@@ -958,6 +1400,7 @@ updateAccountUI();
 
 /* Check existing server login when website opens */
 loadMember();
+
 </script>
 
 </body>
