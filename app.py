@@ -1,5 +1,7 @@
+
 import os
 from flask import Flask, jsonify, send_from_directory
+import psycopg
 
 app = Flask(__name__, static_folder=None)
 
@@ -23,11 +25,39 @@ def stylesheet():
 
 @app.get("/api/health")
 def health():
-    return jsonify({
-        "status": "online",
-        "service": "NEXUS STORE",
-        "message": "Backend is running"
-    })
+    database_url = os.environ.get("DATABASE_URL")
+
+    if not database_url:
+        return jsonify({
+            "status": "online",
+            "service": "NEXUS STORE",
+            "database": "not_configured"
+        }), 503
+
+    try:
+        with psycopg.connect(
+            database_url,
+            connect_timeout=5
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                cur.fetchone()
+
+        return jsonify({
+            "status": "online",
+            "service": "NEXUS STORE",
+            "database": "ready",
+            "message": "Database connected successfully"
+        })
+
+    except Exception:
+        app.logger.exception("Database connection failed")
+        return jsonify({
+            "status": "online",
+            "service": "NEXUS STORE",
+            "database": "error",
+            "message": "Database connection failed"
+        }), 503
 
 
 @app.errorhandler(404)
