@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -22,8 +23,7 @@
       text-align: center;
       overflow: hidden;
       white-space: normal;
-      background:
-        radial-gradient(circle at 50% 50%, #17386a 0%, #0b1734 55%, #080f25 100%);
+      background: radial-gradient(circle at 50% 50%, #17386a 0%, #0b1734 55%, #080f25 100%);
       border: 2px solid #278fff;
       border-radius: 18px;
       box-shadow: 0 0 18px #168bff55, inset 0 0 20px #168bff18;
@@ -157,6 +157,102 @@
       margin: 8px 0;
     }
 
+    /* ORDER SYSTEM */
+    .order-payment-details {
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid #278fff;
+      border-radius: 12px;
+      background: #151936;
+    }
+
+    .order-payment-details p {
+      margin: 7px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .order-payment-details strong {
+      color: #ffd45c;
+    }
+
+    .order-methods {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .order-methods button {
+      min-width: 0;
+      padding: 11px 5px;
+      border: 1px solid #35446a;
+      border-radius: 10px;
+      background: #20264a;
+      color: #fff;
+      font-weight: 800;
+    }
+
+    .order-methods button.selected {
+      border-color: #278fff;
+      background: #17386a;
+      box-shadow: 0 0 10px #168bff55;
+    }
+
+    .order-item {
+      padding: 15px;
+      margin: 12px 0;
+      border: 1px solid #35446a;
+      border-radius: 13px;
+      background: #151936;
+      overflow-wrap: anywhere;
+    }
+
+    .order-item h3 {
+      color: #ffd45c;
+      margin-bottom: 9px;
+    }
+
+    .order-item p {
+      margin: 6px 0;
+      font-size: 13px;
+    }
+
+    .order-status {
+      display: inline-block;
+      padding: 5px 10px;
+      margin-top: 5px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #292344;
+    }
+
+    .order-status.pending {
+      color: #ffd45c;
+    }
+
+    .order-status.approved {
+      color: #52f5a0;
+    }
+
+    .order-status.rejected {
+      color: #ff7474;
+    }
+
+    .order-empty {
+      padding: 20px;
+      margin-top: 12px;
+      border: 1px solid #35446a;
+      border-radius: 12px;
+      background: #151936;
+      text-align: center;
+      color: #b9c6e8;
+    }
+
+    .order-refresh {
+      margin: 12px 0;
+    }
+
     @media(max-width:350px) {
       .package-list {
         gap: 7px !important;
@@ -187,16 +283,13 @@
   </button>
 </header>
 
-<!-- AUTOMATIC NOTICE BANNER -->
 <div class="notice" id="notice">
   <div class="notice-brand">NEXUS STORE</div>
-
   <div>
     <div class="notice-label">PREMIUM NOTICE</div>
     <div class="notice-main" id="noticeMain">⚡ FAST DELIVERY</div>
     <div class="notice-sub" id="noticeSub">1–5 Minutes</div>
   </div>
-
   <div class="notice-footer" id="noticeFooter">
     FAST DELIVERY • SAFE & SECURE • TRUSTED SELLER
   </div>
@@ -221,35 +314,27 @@
     <button class="game" onclick="openGame('Free Fire')">
       <div class="game-icon">🔥</div><b>Free Fire</b>
     </button>
-
     <button class="game" onclick="openGame('PUBG Mobile')">
       <div class="game-icon">🎯</div><b>PUBG Mobile</b>
     </button>
-
     <button class="game" onclick="openGame('Blood Strike')">
       <div class="game-icon">🩸</div><b>Blood Strike</b>
     </button>
-
     <button class="game" onclick="openGame('NEW STATE Mobile')">
       <div class="game-icon">🚀</div><b>NEW STATE</b>
     </button>
-
     <button class="game" onclick="openGame('ScarFall 2.0')">
       <div class="game-icon">⚔️</div><b>ScarFall 2.0</b>
     </button>
-
     <button class="game" onclick="openGame('Farlight 84')">
       <div class="game-icon">🌌</div><b>Farlight 84</b>
     </button>
-
     <button class="game" onclick="openGame('Ludo King')">
       <div class="game-icon">🎲</div><b>Ludo King</b>
     </button>
-
     <button class="game" onclick="openGame('CapCut Premium')">
       <div class="game-icon">✂️</div><b>CapCut Premium</b>
     </button>
-
     <button class="game" onclick="openGame('WhatsApp Premium')">
       <div class="game-icon">💬</div><b>WhatsApp Premium</b>
     </button>
@@ -300,14 +385,14 @@
     <button class="secondary" onclick="checkPlayer()">
       Check Player ID
     </button>
-
     <p id="playerMessage"></p>
 
     <h3>SELECT PAYMENT METHOD</h3>
 
     <div class="payment-option">
       <label>
-        <input type="radio" name="payment" value="wallet" checked>
+        <input type="radio" name="payment" value="wallet" checked
+          onchange="updateOrderPaymentUI()">
         Wallet Pay
       </label>
       <strong id="walletAvailable">৳0</strong>
@@ -315,17 +400,49 @@
 
     <div class="payment-option">
       <label>
-        <input type="radio" name="payment" value="instant">
+        <input type="radio" name="payment" value="instant"
+          onchange="updateOrderPaymentUI()">
         Instant Payment
       </label>
       <span>bKash • Nagad • Rocket</span>
     </div>
 
-    <button class="primary" onclick="placeOrder()">Continue</button>
+    <div id="instantOrderBox" class="order-payment-details" style="display:none">
+      <p><strong>Select Instant Payment Method</strong></p>
+
+      <div class="order-methods">
+        <button type="button" id="orderMethodBkash"
+          onclick="selectOrderMethod('bKash')">bKash</button>
+        <button type="button" id="orderMethodNagad"
+          onclick="selectOrderMethod('Nagad')">Nagad</button>
+        <button type="button" id="orderMethodRocket"
+          onclick="selectOrderMethod('Rocket')">Rocket</button>
+      </div>
+
+      <p>Send Money Number:</p>
+      <p><strong id="orderPaymentNumber">Select a payment method</strong></p>
+
+      <button type="button" class="secondary"
+        onclick="copyOrderPaymentNumber()">Copy Number</button>
+
+      <p id="orderPaymentAvailability" class="hint">
+        পেমেন্ট মেথড নির্বাচন করুন।
+      </p>
+
+      <label for="orderTransactionId">Transaction ID *</label>
+      <input id="orderTransactionId" type="text"
+        placeholder="Enter Transaction ID" autocomplete="off">
+      <p class="hint">
+        টাকা পাঠানোর পর Transaction ID লিখে অর্ডার Submit করুন।
+      </p>
+    </div>
+
+    <button class="primary" id="placeOrderButton" onclick="placeOrder()">
+      Continue
+    </button>
   </div>
 </section>
 
-<!-- ADD MONEY -->
 <section id="walletPage" class="page">
   <h2>💰 My Wallet</h2>
 
@@ -335,7 +452,6 @@
   </div>
 
   <h3>Add Money</h3>
-
   <p class="money-warning">
     সর্বনিম্ন ৳২০০ এবং সর্বোচ্চ ৳১,০০,০০০।
   </p>
@@ -348,14 +464,8 @@
     <button onclick="selectAmount(5000)">৳5000</button>
   </div>
 
-  <input
-    id="customAmount"
-    type="number"
-    min="200"
-    max="100000"
-    step="1"
-    placeholder="Enter amount"
-  >
+  <input id="customAmount" type="number" min="200"
+    max="100000" step="1" placeholder="Enter amount">
 
   <h3>Select Payment Method</h3>
 
@@ -371,33 +481,22 @@
     <p>Payment Method: <b id="paymentMethodName"></b></p>
     <p>Send Money Number:</p>
     <strong id="paymentNumber"></strong>
-
     <p id="paymentAvailability"></p>
-
     <button class="secondary" onclick="copyPaymentNumber()">
       Copy Number
     </button>
   </div>
 
   <label>Transaction ID *</label>
-
-  <input
-    id="transactionId"
-    type="text"
-    placeholder="Enter Transaction ID"
-    autocomplete="off"
-  >
+  <input id="transactionId" type="text"
+    placeholder="Enter Transaction ID" autocomplete="off">
 
   <p class="hint">
     টাকা পাঠানোর পর শুধু Transaction ID জমা দিন।
     Sender Number প্রয়োজন নেই।
   </p>
 
-  <button
-    class="primary"
-    id="moneyRequestButton"
-    onclick="requestMoney()"
-  >
+  <button class="primary" id="moneyRequestButton" onclick="requestMoney()">
     Add Money Request
   </button>
 
@@ -407,19 +506,18 @@
 
   <div class="section-heading">
     <h3>📋 Add Money History</h3>
-    <button class="secondary" onclick="loadMoneyRequests()">
-      Refresh
-    </button>
+    <button class="secondary" onclick="loadMoneyRequests()">Refresh</button>
   </div>
 
-  <div id="moneyRequestList" class="empty">
-    No requests yet.
-  </div>
+  <div id="moneyRequestList" class="empty">No requests yet.</div>
 </section>
 
 <section id="ordersPage" class="page">
   <h2>📦 My Orders</h2>
-  <div id="orderList" class="empty">No orders yet.</div>
+  <button class="secondary order-refresh" onclick="loadOrders()">
+    Refresh Orders
+  </button>
+  <div id="orderList" class="order-empty">Loading orders...</div>
 </section>
 
 <section id="accountPage" class="page">
@@ -445,58 +543,30 @@
 
 <section id="loginPage" class="page">
   <h2>Member Login</h2>
+  <input id="loginUsername" placeholder="Username" autocomplete="username">
+  <input id="loginPassword" type="password" placeholder="Password"
+    autocomplete="current-password">
 
-  <input
-    id="loginUsername"
-    placeholder="Username"
-    autocomplete="username"
-  >
+  <button class="primary" id="loginButton" onclick="login()">Login</button>
 
-  <input
-    id="loginPassword"
-    type="password"
-    placeholder="Password"
-    autocomplete="current-password"
-  >
-
-  <button class="primary" id="loginButton" onclick="login()">
-    Login
-  </button>
-
-  <p>
-    Don't have an account?
+  <p>Don't have an account?
     <a onclick="showPage('register')">Register</a>
   </p>
 </section>
 
 <section id="registerPage" class="page">
   <h2>Create Account</h2>
-
-  <input
-    id="registerName"
-    placeholder="Your Name"
-    autocomplete="name"
-  >
-
-  <input
-    id="registerUsername"
-    placeholder="Choose Username"
-    autocomplete="username"
-  >
-
-  <input
-    id="registerPassword"
-    type="password"
-    placeholder="Create Password"
-    autocomplete="new-password"
-  >
+  <input id="registerName" placeholder="Your Name" autocomplete="name">
+  <input id="registerUsername" placeholder="Choose Username"
+    autocomplete="username">
+  <input id="registerPassword" type="password" placeholder="Create Password"
+    autocomplete="new-password">
 
   <button class="primary" id="registerButton" onclick="register()">
     Register
   </button>
 
-  <p>
-    Already registered?
+  <p>Already registered?
     <a onclick="showPage('login')">Login</a>
   </p>
 </section>
@@ -504,116 +574,60 @@
 </main>
 
 <nav class="bottom-nav">
-  <button onclick="showPage('home')">
-    ⌂<small>Home</small>
-  </button>
-
-  <button onclick="showPage('games')">
-    🎮<small>Games</small>
-  </button>
-
-  <button class="add-button" onclick="showPage('wallet')">
-    ＋<small>Add Money</small>
-  </button>
-
-  <button onclick="showPage('orders')">
-    📦<small>Orders</small>
-  </button>
-
-  <button onclick="showPage('account')">
-    👤<small>Account</small>
-  </button>
+  <button onclick="showPage('home')">⌂<small>Home</small></button>
+  <button onclick="showPage('games')">🎮<small>Games</small></button>
+  <button class="add-button" onclick="showPage('wallet')">＋<small>Add Money</small></button>
+  <button onclick="showPage('orders')">📦<small>Orders</small></button>
+  <button onclick="showPage('account')">👤<small>Account</small></button>
 </nav>
 
 <div id="messageBox" class="message"></div>
 
 <script>
 const games = [
-  "Free Fire","PUBG Mobile","Blood Strike","NEW STATE Mobile",
-  "ScarFall 2.0","Farlight 84","Ludo King",
-  "CapCut Premium","WhatsApp Premium"
+  "Free Fire", "PUBG Mobile", "Blood Strike", "NEW STATE Mobile",
+  "ScarFall 2.0", "Farlight 84", "Ludo King",
+  "CapCut Premium", "WhatsApp Premium"
 ];
 
-/* COMPLETE PACKAGE LIST */
 const packageData = {
   "Free Fire": [
-    ["25 Diamond",21],
-    ["50 Diamond",35],
-    ["100 Diamond",70],
-    ["115 Diamond",77],
-    ["240 Diamond",152],
-    ["355 Diamond",228],
-    ["480 Diamond",303],
-    ["505 Diamond",324],
-    ["610 Diamond",384],
-    ["850 Diamond",526],
-    ["1090 Diamond",687],
-    ["1240 Diamond",754],
-    ["1850 Diamond",1132],
-    ["2530 Diamond",1511],
-    ["5060 Diamond",3026],
-    ["10120 Diamond",6052],
-    ["Weekly Lite",35],
-    ["Weekly Membership",140],
-    ["Monthly Membership",740]
+    ["25 Diamond",21],["50 Diamond",35],["100 Diamond",70],
+    ["115 Diamond",77],["240 Diamond",152],["355 Diamond",228],
+    ["480 Diamond",303],["505 Diamond",324],["610 Diamond",384],
+    ["850 Diamond",526],["1090 Diamond",687],["1240 Diamond",754],
+    ["1850 Diamond",1132],["2530 Diamond",1511],["5060 Diamond",3026],
+    ["10120 Diamond",6052],["Weekly Lite",35],
+    ["Weekly Membership",140],["Monthly Membership",740]
   ],
-
   "PUBG Mobile": [
-    ["60 UC",119],
-    ["325 UC",594],
-    ["660 UC",1187],
-    ["1800 UC",2963],
-    ["3850 UC",5900],
-    ["8100 UC",11910]
+    ["60 UC",119],["325 UC",594],["660 UC",1187],
+    ["1800 UC",2963],["3850 UC",5900],["8100 UC",11910]
   ],
-
   "Blood Strike": [
-    ["51 Gold",52],
-    ["105 Gold",100],
-    ["320 Gold",289],
-    ["540 Gold",479],
-    ["1100 Gold",958],
-    ["2260 Gold",1928],
-    ["5800 Gold",5273],
-    ["Strike Pass Elite",423],
+    ["51 Gold",52],["105 Gold",100],["320 Gold",289],
+    ["540 Gold",479],["1100 Gold",958],["2260 Gold",1928],
+    ["5800 Gold",5273],["Strike Pass Elite",423],
     ["Strike Pass Premium",949]
   ],
-
   "NEW STATE Mobile": [
-    ["300 NC",132],
-    ["1580 NC",657],
-    ["3850 NC",1576],
-    ["10230 NC",4072],
-    ["16800 NC",6566],
-    ["35000 NC",13132]
+    ["300 NC",132],["1580 NC",657],["3850 NC",1576],
+    ["10230 NC",4072],["16800 NC",6566],["35000 NC",13132]
   ],
-
   "ScarFall 2.0": [],
-
   "Farlight 84": [
-    ["30 Diamond",39],
-    ["50 Diamond",65],
-    ["100 Diamond",123],
-    ["165 Diamond",190],
-    ["220 Diamond",254],
-    ["330 Diamond",365],
-    ["880 Diamond",970],
-    ["2240 Diamond",2513],
-    ["4700 Diamond",5033]
+    ["30 Diamond",39],["50 Diamond",65],["100 Diamond",123],
+    ["165 Diamond",190],["220 Diamond",254],["330 Diamond",365],
+    ["880 Diamond",970],["2240 Diamond",2513],["4700 Diamond",5033]
   ],
-
   "Ludo King": [
-    ["60 Gems",127],
-    ["32.5K Coins",159],
-    ["130K Coins",284],
-    ["100K Coins + 250 Gems",366]
+    ["60 Gems",127],["32.5K Coins",159],
+    ["130K Coins",284],["100K Coins + 250 Gems",366]
   ],
-
   "CapCut Premium": [
     ["CapCut Pro 1 Month (US Official)",1640],
     ["CapCut Pro 1 Month (Shared)",569]
   ],
-
   "WhatsApp Premium": [
     ["Personal Plus - 1 Month",347],
     ["Personal Plus - 3 Months",1041],
@@ -631,13 +645,18 @@ let selectedGame = "";
 let selectedPackage = null;
 let selectedAmount = 0;
 let selectedPaymentMethod = "";
-let orders = [];
 let currentMember = null;
 
 let paymentMethods = [];
 let selectedPaymentNumber = "";
 let paymentAvailable = false;
 let moneyRequestBusy = false;
+
+let orders = [];
+let orderBusy = false;
+let selectedOrderMethod = "";
+let selectedOrderPaymentNumber = "";
+let orderPaymentAvailable = false;
 
 const MIN_ADD_MONEY = 200;
 const MAX_ADD_MONEY = 100000;
@@ -656,7 +675,6 @@ function showPage(name) {
   );
 
   const page = document.getElementById(name + "Page");
-
   if (page) page.classList.add("active");
 
   window.scrollTo(0,0);
@@ -664,6 +682,14 @@ function showPage(name) {
   if (name === "wallet" && currentMember) {
     loadPaymentMethods();
     loadMoneyRequests();
+  }
+
+  if (name === "orders" && currentMember) {
+    loadOrders();
+  }
+
+  if (name === "checkout") {
+    updateOrderPaymentUI();
   }
 }
 
@@ -728,12 +754,8 @@ function updateAccountUI() {
     guestButtons.style.display = "none";
     loggedInButtons.style.display = "block";
   } else {
-    document.getElementById("memberName").textContent =
-      "Guest Member";
-
-    document.getElementById("memberUsername").textContent =
-      "@guest";
-
+    document.getElementById("memberName").textContent = "Guest Member";
+    document.getElementById("memberUsername").textContent = "@guest";
     document.getElementById("memberId").textContent = "";
 
     guestButtons.style.display = "block";
@@ -798,7 +820,6 @@ async function login() {
   }
 
   const button = document.getElementById("loginButton");
-
   button.disabled = true;
   button.textContent = "Logging in...";
 
@@ -817,7 +838,6 @@ async function login() {
     }
 
     document.getElementById("loginPassword").value = "";
-
     notify("Login successful. Welcome to NEXUS STORE!");
     showPage("account");
 
@@ -843,12 +863,11 @@ async function register() {
     return notify("Please fill in all fields.");
   }
 
-  if (password.length < 6) {
-    return notify("Password must be at least 6 characters.");
+  if (password.length < 8) {
+    return notify("Password must be at least 8 characters.");
   }
 
   const button = document.getElementById("registerButton");
-
   button.disabled = true;
   button.textContent = "Creating account...";
 
@@ -867,7 +886,6 @@ async function register() {
     }
 
     document.getElementById("registerPassword").value = "";
-
     notify("Account created successfully! Starting balance: ৳0.");
     showPage("account");
 
@@ -898,9 +916,14 @@ async function logout() {
   paymentAvailable = false;
   paymentMethods = [];
 
+  selectedOrderMethod = "";
+  selectedOrderPaymentNumber = "";
+  orderPaymentAvailable = false;
+  orders = [];
+
   document.getElementById("customAmount").value = "";
   document.getElementById("transactionId").value = "";
-
+  document.getElementById("orderTransactionId").value = "";
   document.getElementById("paymentInfo").style.display = "none";
 
   document.getElementById("selectedMethod").textContent =
@@ -909,7 +932,9 @@ async function logout() {
   document.getElementById("moneyRequestList").textContent =
     "No requests yet.";
 
+  renderOrders();
   updateAccountUI();
+
   notify("You have been logged out.");
   showPage("home");
 }
@@ -965,9 +990,7 @@ function openGame(name) {
 function openCheckout(item) {
   selectedPackage = item;
 
-  document.getElementById("checkoutPackage").textContent =
-    item[0];
-
+  document.getElementById("checkoutPackage").textContent = item[0];
   document.getElementById("checkoutPrice").textContent =
     formatMoney(item[1]);
 
@@ -991,7 +1014,13 @@ function openCheckout(item) {
 
   document.getElementById("playerInput").value = "";
   document.getElementById("playerMessage").textContent = "";
+  document.getElementById("orderTransactionId").value = "";
 
+  selectedOrderMethod = "";
+  selectedOrderPaymentNumber = "";
+  orderPaymentAvailable = false;
+
+  updateOrderMethodButtons();
   showPage("checkout");
 }
 
@@ -1006,11 +1035,100 @@ function checkPlayer() {
   notify("Demo: ID check is not connected yet.");
 }
 
-function placeOrder() {
+/* ORDER PAYMENT UI */
+function updateOrderPaymentUI() {
+  const payment =
+    document.querySelector('input[name="payment"]:checked');
+
+  const box = document.getElementById("instantOrderBox");
+
+  if (!payment || payment.value !== "instant") {
+    box.style.display = "none";
+    return;
+  }
+
+  box.style.display = "block";
+
+  if (!paymentMethods.length) {
+    loadPaymentMethods();
+  }
+
+  updateOrderMethodButtons();
+}
+
+function updateOrderMethodButtons() {
+  const buttons = {
+    bKash: document.getElementById("orderMethodBkash"),
+    Nagad: document.getElementById("orderMethodNagad"),
+    Rocket: document.getElementById("orderMethodRocket")
+  };
+
+  Object.entries(buttons).forEach(([method, button]) => {
+    button.classList.toggle(
+      "selected",
+      selectedOrderMethod === method
+    );
+  });
+}
+
+function selectOrderMethod(method) {
+  selectedOrderMethod = method;
+  selectedOrderPaymentNumber = "";
+  orderPaymentAvailable = false;
+
+  const payment = paymentMethods.find(item =>
+    String(item.method || "").toLowerCase() === method.toLowerCase()
+  );
+
+  const number = document.getElementById("orderPaymentNumber");
+  const availability =
+    document.getElementById("orderPaymentAvailability");
+
+  if (!payment || !payment.number || !payment.available) {
+    number.textContent = "Unavailable";
+    availability.textContent =
+      "এই পেমেন্ট মেথডটি বর্তমানে চালু নেই।";
+    availability.style.color = "#ff7474";
+    updateOrderMethodButtons();
+    return;
+  }
+
+  selectedOrderPaymentNumber = String(payment.number);
+  orderPaymentAvailable = true;
+
+  number.textContent = selectedOrderPaymentNumber;
+  availability.textContent =
+    "নম্বরটি যাচাই করে টাকা পাঠান।";
+  availability.style.color = "#52f5a0";
+
+  updateOrderMethodButtons();
+}
+
+async function copyOrderPaymentNumber() {
+  if (!orderPaymentAvailable || !selectedOrderPaymentNumber) {
+    return notify("Payment number unavailable.");
+  }
+
+  try {
+    await navigator.clipboard.writeText(selectedOrderPaymentNumber);
+    notify("Payment number copied.");
+  } catch (error) {
+    notify("Number: " + selectedOrderPaymentNumber);
+  }
+}
+
+/* SUBMIT ORDER TO BACKEND */
+async function placeOrder() {
+  if (orderBusy) return;
+
   if (!currentMember) {
     notify("Please login first.");
     showPage("login");
     return;
+  }
+
+  if (!selectedPackage || !selectedGame) {
+    return notify("Please select a package first.");
   }
 
   const player =
@@ -1020,41 +1138,179 @@ function placeOrder() {
     return notify("Please enter the required details.");
   }
 
-  const payment =
-    document.querySelector('input[name="payment"]:checked').value;
+  const paymentElement =
+    document.querySelector('input[name="payment"]:checked');
 
-  if (payment === "wallet" && balance < selectedPackage[1]) {
+  if (!paymentElement) {
+    return notify("Please select a payment method.");
+  }
+
+  const payment = paymentElement.value;
+
+  if (payment === "wallet" && balance < Number(selectedPackage[1])) {
     return notify("Insufficient wallet balance.");
   }
 
-  notify(
-    "Order system is not connected to the server yet. No money was deducted."
-  );
+  let instantMethod = "";
+  let transactionId = "";
+
+  if (payment === "instant") {
+    if (!selectedOrderMethod) {
+      return notify("Instant payment method নির্বাচন করুন।");
+    }
+
+    if (!orderPaymentAvailable || !selectedOrderPaymentNumber) {
+      return notify("এই Payment method বর্তমানে চালু নেই।");
+    }
+
+    transactionId =
+      document.getElementById("orderTransactionId").value.trim();
+
+    if (!transactionId) {
+      return notify("Transaction ID লিখুন।");
+    }
+
+    instantMethod = selectedOrderMethod;
+  }
+
+  const button = document.getElementById("placeOrderButton");
+  orderBusy = true;
+  button.disabled = true;
+  button.textContent = "Submitting Order...";
+
+  try {
+    const payload = {
+      game: selectedGame,
+      package_name: selectedPackage[0],
+      player_id: player,
+      payment_method: payment,
+      instant_method: instantMethod,
+      transaction_id: transactionId
+    };
+
+    const data = await apiRequest("/api/orders", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    document.getElementById("orderTransactionId").value = "";
+
+    await loadMember();
+    await loadOrders();
+
+    notify(
+      data.message ||
+      "Order submitted successfully."
+    );
+
+    showPage("orders");
+
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    orderBusy = false;
+    button.disabled = false;
+    button.textContent = "Continue";
+  }
+}
+
+/* LOAD ORDERS FROM SERVER */
+async function loadOrders() {
+  if (!currentMember) return;
+
+  const list = document.getElementById("orderList");
+  list.textContent = "Loading orders...";
+
+  try {
+    const data = await apiRequest("/api/orders");
+
+    orders = Array.isArray(data.orders) ? data.orders : [];
+
+    renderOrders();
+
+  } catch (error) {
+    list.textContent = error.message ||
+      "Order history load করা যায়নি।";
+  }
 }
 
 function renderOrders() {
   const list = document.getElementById("orderList");
+  list.innerHTML = "";
 
   if (!orders.length) {
-    list.textContent = "No orders yet.";
+    const empty = document.createElement("div");
+    empty.className = "order-empty";
+    empty.textContent = "No orders yet.";
+    list.appendChild(empty);
     return;
   }
-
-  list.innerHTML = "";
 
   orders.forEach(order => {
     const item = document.createElement("div");
     item.className = "order-item";
 
-    item.textContent =
-      `${order.game} — ${order.pack} — ${formatMoney(order.price)} — ${order.status}`;
+    const heading = document.createElement("h3");
+    heading.textContent =
+      (order.game || "Order") + " — " +
+      (order.package_name || "");
+
+    const amount = document.createElement("p");
+    amount.textContent =
+      "Amount: " + formatMoney(order.amount);
+
+    const player = document.createElement("p");
+    player.textContent =
+      "Player Details: " + (order.player_id || "");
+
+    const method = document.createElement("p");
+
+    if (order.payment_method === "instant") {
+      method.textContent =
+        "Payment: Instant Payment (" +
+        (order.instant_method || "") + ")";
+    } else {
+      method.textContent = "Payment: Wallet Pay";
+    }
+
+    const status = document.createElement("span");
+    const statusValue =
+      String(order.status || "pending").toLowerCase();
+
+    status.className = "order-status " +
+      (["pending", "approved", "rejected"].includes(statusValue)
+        ? statusValue : "pending");
+
+    status.textContent = statusValue.toUpperCase();
+
+    item.append(heading, amount, player, method, status);
+
+    if (order.transaction_id) {
+      const trx = document.createElement("p");
+      trx.textContent =
+        "Transaction ID: " + order.transaction_id;
+      item.appendChild(trx);
+    }
+
+    if (order.created_at) {
+      const date = document.createElement("p");
+      date.textContent = "Date: " + order.created_at;
+      item.appendChild(date);
+    }
+
+    if (order.rejection_reason) {
+      const reason = document.createElement("p");
+      reason.textContent =
+        "Rejection Reason: " + order.rejection_reason;
+      reason.className = "status-rejected";
+      item.appendChild(reason);
+    }
 
     list.appendChild(item);
   });
 }
 
-/* ADD MONEY SYSTEM */
-
+/* ADD MONEY SYSTEM - EXISTING BEHAVIOR PRESERVED */
 function selectAmount(amount) {
   selectedAmount = amount;
   document.getElementById("customAmount").value = amount;
@@ -1072,13 +1328,16 @@ async function loadPaymentMethods() {
       selectMethod(selectedPaymentMethod);
     }
 
+    if (selectedOrderMethod) {
+      selectOrderMethod(selectedOrderMethod);
+    }
+
   } catch (error) {
     paymentMethods = [];
     paymentAvailable = false;
     selectedPaymentNumber = "";
 
     document.getElementById("paymentInfo").style.display = "none";
-
     notify("Payment methods could not be loaded.");
   }
 }
@@ -1092,24 +1351,21 @@ function selectMethod(method) {
     "Selected: " + method;
 
   const payment = paymentMethods.find(item =>
-    String(item.method || "").toLowerCase() ===
-    method.toLowerCase()
+    String(item.method || "").toLowerCase() === method.toLowerCase()
   );
 
   const info = document.getElementById("paymentInfo");
   const number = document.getElementById("paymentNumber");
-  const availability = document.getElementById("paymentAvailability");
+  const availability =
+    document.getElementById("paymentAvailability");
 
   document.getElementById("paymentMethodName").textContent = method;
-
   info.style.display = "block";
 
   if (!payment || !payment.number || !payment.available) {
     number.textContent = "Unavailable";
-
     availability.textContent =
       "এই পেমেন্ট মেথডটি বর্তমানে বন্ধ আছে।";
-
     availability.style.color = "#ff7474";
     return;
   }
@@ -1118,10 +1374,8 @@ function selectMethod(method) {
   paymentAvailable = true;
 
   number.textContent = selectedPaymentNumber;
-
   availability.textContent =
     "নম্বরটি যাচাই করে টাকা পাঠান।";
-
   availability.style.color = "#52f5a0";
 }
 
@@ -1199,7 +1453,6 @@ async function requestMoney() {
 
     document.getElementById("customAmount").value = "";
     document.getElementById("transactionId").value = "";
-
     selectedAmount = 0;
 
     notify(
@@ -1253,7 +1506,6 @@ async function loadMoneyRequests() {
         "Transaction ID: " + (item.transaction_id || "");
 
       const status = document.createElement("p");
-
       const statusValue =
         String(item.status || "pending").toLowerCase();
 
@@ -1325,7 +1577,7 @@ games.forEach(name => {
   allGames.appendChild(button);
 });
 
-/* FOUR AUTOMATIC NOTICES */
+/* AUTOMATIC NOTICES */
 const notices = [
   {
     heading: "⚡ FAST DELIVERY",
@@ -1381,10 +1633,8 @@ function updateNotice() {
   noticeIndex = (noticeIndex + 1) % notices.length;
 }
 
-/* Notice changes every 4 seconds */
 setInterval(updateNotice, 4000);
 
-/* Premium text color changes every 2 seconds */
 setInterval(() => {
   colorIndex = (colorIndex + 1) % premiumColors.length;
 
@@ -1398,9 +1648,8 @@ updateBalance();
 renderOrders();
 updateAccountUI();
 
-/* Check existing server login when website opens */
+/* CHECK EXISTING SERVER LOGIN */
 loadMember();
-
 </script>
 
 </body>
