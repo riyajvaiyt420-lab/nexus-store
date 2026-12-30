@@ -83,21 +83,36 @@
       font-weight:bold;
       color:var(--gold);
     }
-    .payment-setting input{
-      width:100%;
-      margin:0;
-    }
+    .payment-setting input{width:100%;margin:0}
     .payment-hint{
-      font-size:11px;
-      color:var(--muted);
-      line-height:1.7;
-      margin-top:7px;
+      font-size:11px;color:var(--muted);
+      line-height:1.7;margin-top:7px;
     }
-    .payment-message{
-      font-size:12px;
-      line-height:1.7;
-      margin-top:12px;
+    .payment-message{font-size:12px;line-height:1.7;margin-top:12px}
+
+    /* ORDER MANAGEMENT */
+    .order-filter{
+      width:100%;padding:12px;border-radius:9px;
+      background:var(--surface2);color:var(--text);
+      border:1px solid var(--border);margin:8px 0;
     }
+    .order-count{color:var(--gold);font-size:12px;margin:8px 0}
+    .order-actions{
+      display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;
+    }
+    .order-actions button{
+      flex:1;min-width:100px;font-size:11px;
+    }
+    .order-empty{
+      text-align:center;padding:20px 10px;
+      color:var(--muted);font-size:12px;
+    }
+    .order-method{
+      display:inline-block;padding:4px 8px;
+      border-radius:6px;background:var(--surface);
+      color:var(--gold);font-weight:bold;
+    }
+    .order-amount{color:#20d99a;font-weight:bold}
   </style>
 </head>
 
@@ -194,10 +209,35 @@
 
     <section id="ordersTab" class="admin-section active">
       <div class="admin-card">
+
         <h3>📦 Order Management</h3>
-        <div id="ordersList" class="admin-note">
-          Orders API এখনো সংযুক্ত হয়নি।
+
+        <div class="money-warning">
+          ⚠️ Instant Payment Order Approve করার আগে অবশ্যই নিজের Payment App-এ Transaction ID যাচাই করবে।
+          Wallet Order Reject করলে Backend Member-এর টাকা ফেরত দেওয়ার ব্যবস্থা করবে।
         </div>
+
+        <label>Order Status</label>
+
+        <select id="orderStatusFilter" class="order-filter"
+          onchange="loadOrders()">
+          <option value="pending">Pending Orders</option>
+          <option value="approved">Approved Orders</option>
+          <option value="rejected">Rejected Orders</option>
+          <option value="all">All Orders</option>
+        </select>
+
+        <button class="admin-btn" onclick="loadOrders()">
+          🔄 Refresh Orders
+        </button>
+
+        <p id="orderMessage" class="message"></p>
+        <p id="orderCount" class="order-count"></p>
+
+        <div id="ordersList" class="admin-note">
+          Orders loading...
+        </div>
+
       </div>
     </section>
 
@@ -300,41 +340,27 @@
 
         <div class="payment-setting">
           <label for="bkashNumber">🩷 bKash Number</label>
-          <input
-            id="bkashNumber"
-            type="tel"
-            inputmode="numeric"
-            maxlength="11"
-            placeholder="01XXXXXXXXX">
+          <input id="bkashNumber" type="tel" inputmode="numeric"
+            maxlength="11" placeholder="01XXXXXXXXX">
           <p class="payment-hint">১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর লিখবে।</p>
         </div>
 
         <div class="payment-setting">
           <label for="nagadNumber">🟠 Nagad Number</label>
-          <input
-            id="nagadNumber"
-            type="tel"
-            inputmode="numeric"
-            maxlength="11"
-            placeholder="01XXXXXXXXX">
+          <input id="nagadNumber" type="tel" inputmode="numeric"
+            maxlength="11" placeholder="01XXXXXXXXX">
           <p class="payment-hint">১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর লিখবে।</p>
         </div>
 
         <div class="payment-setting">
           <label for="rocketNumber">🟣 Rocket Number</label>
-          <input
-            id="rocketNumber"
-            type="tel"
-            inputmode="numeric"
-            maxlength="11"
-            placeholder="01XXXXXXXXX">
+          <input id="rocketNumber" type="tel" inputmode="numeric"
+            maxlength="11" placeholder="01XXXXXXXXX">
           <p class="payment-hint">১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর লিখবে।</p>
         </div>
 
-        <button
-          class="admin-btn success-btn"
-          id="savePaymentButton"
-          onclick="savePaymentSettings()">
+        <button class="admin-btn success-btn"
+          id="savePaymentButton" onclick="savePaymentSettings()">
           💾 Save Payment Settings
         </button>
 
@@ -371,6 +397,11 @@
 
 let adminLoggedIn = false;
 
+
+// =========================
+// API
+// =========================
+
 async function api(url, options = {}) {
 
   const response = await fetch(url, {
@@ -392,7 +423,9 @@ async function api(url, options = {}) {
 }
 
 
+// =========================
 // SAFE HTML
+// =========================
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -405,7 +438,9 @@ function escapeHTML(value) {
 }
 
 
+// =========================
 // DATE FORMAT
+// =========================
 
 function formatDate(value) {
   if (!value) return "N/A";
@@ -453,6 +488,7 @@ async function adminLogin() {
     document.getElementById("dashboardSection").style.display = "block";
 
     await loadDashboard();
+    await loadOrders();
 
   } catch (error) {
 
@@ -483,6 +519,7 @@ async function checkAdminSession() {
     document.getElementById("dashboardSection").style.display = "block";
 
     await loadDashboard();
+    await loadOrders();
 
   } catch (error) {
 
@@ -539,6 +576,10 @@ function showAdminTab(tab, button) {
 
   document.getElementById(tab + "Tab").classList.add("active");
   button.classList.add("active");
+
+  if (tab === "orders") {
+    loadOrders();
+  }
 
   if (tab === "members") {
     searchMembers();
@@ -607,6 +648,261 @@ async function loadDashboard() {
       document.getElementById("dashboardSection").style.display = "none";
       document.getElementById("loginSection").style.display = "block";
     }
+
+  }
+
+}
+
+
+// =========================
+// ORDER LIST
+// =========================
+
+async function loadOrders() {
+
+  if (!adminLoggedIn) return;
+
+  const list = document.getElementById("ordersList");
+  const message = document.getElementById("orderMessage");
+  const count = document.getElementById("orderCount");
+  const filter = document.getElementById("orderStatusFilter").value;
+
+  list.textContent = "Loading orders...";
+  message.textContent = "";
+  count.textContent = "";
+
+  try {
+
+    const data = await api(
+      "/api/admin/orders?status=" + encodeURIComponent(filter)
+    );
+
+    const orders = data.orders || [];
+
+    count.textContent = "Total Orders: " + orders.length;
+
+    if (!orders.length) {
+      list.innerHTML =
+        '<div class="order-empty">এই Filter-এ কোনো Order পাওয়া যায়নি।</div>';
+      return;
+    }
+
+    list.innerHTML = orders.map(item => {
+
+      const pending = item.status === "pending";
+
+      const statusLabel = {
+        pending: '<span class="status">PENDING</span>',
+        approved: '<span class="active-status">APPROVED</span>',
+        rejected: '<span class="banned-status">REJECTED</span>'
+      }[item.status] || escapeHTML(item.status);
+
+      const paymentMethod =
+        String(item.payment_method || "").toLowerCase();
+
+      const paymentLabel = paymentMethod === "wallet"
+        ? "WALLET PAY"
+        : "INSTANT PAYMENT";
+
+      const instantMethod = item.instant_method
+        ? String(item.instant_method).toUpperCase()
+        : "";
+
+      return `
+        <div class="admin-item">
+
+          <strong>Order ID:</strong>
+          #${escapeHTML(item.id)}
+          <br>
+
+          <strong>Member ID:</strong>
+          ${escapeHTML(item.member_id)}
+          <br>
+
+          <strong>Name:</strong>
+          ${escapeHTML(item.name || "N/A")}
+          <br>
+
+          <strong>Username:</strong>
+          ${escapeHTML(item.username || "N/A")}
+          <br>
+
+          <strong>Game / Service:</strong>
+          ${escapeHTML(item.game)}
+          <br>
+
+          <strong>Package:</strong>
+          ${escapeHTML(item.package_name)}
+          <br>
+
+          <strong>Player ID:</strong>
+          ${escapeHTML(item.player_id || "N/A")}
+          <br>
+
+          <strong>Amount:</strong>
+          <span class="order-amount">
+            ৳${Number(item.amount || 0).toFixed(2)}
+          </span>
+          <br>
+
+          <strong>Payment:</strong>
+          <span class="order-method">
+            ${escapeHTML(paymentLabel)}
+          </span>
+          <br>
+
+          ${
+            paymentMethod === "instant"
+            ? `
+              <strong>Payment Method:</strong>
+              ${escapeHTML(instantMethod || "N/A")}
+              <br>
+
+              <strong>Transaction ID:</strong>
+              <span class="transaction-id">
+                ${escapeHTML(item.transaction_id || "N/A")}
+              </span>
+              <br>
+            `
+            : ""
+          }
+
+          <strong>Submitted:</strong>
+          ${formatDate(item.created_at)}
+          <br>
+
+          <strong>Status:</strong>
+          ${statusLabel}
+
+          ${
+            item.reviewed_by
+            ? `<br><strong>Reviewed By:</strong> ${escapeHTML(item.reviewed_by)}`
+            : ""
+          }
+
+          ${
+            item.reviewed_at
+            ? `<br><strong>Reviewed At:</strong> ${formatDate(item.reviewed_at)}`
+            : ""
+          }
+
+          ${
+            item.rejection_reason
+            ? `<br><strong>Reject Reason:</strong> ${escapeHTML(item.rejection_reason)}`
+            : ""
+          }
+
+          ${
+            pending
+            ? `
+              <div class="order-actions">
+
+                <button
+                  class="admin-btn success-btn"
+                  onclick="reviewOrder(${Number(item.id)},'approve')">
+                  ✓ Approve
+                </button>
+
+                <button
+                  class="admin-btn danger"
+                  onclick="reviewOrder(${Number(item.id)},'reject')">
+                  ✕ Reject
+                </button>
+
+              </div>
+            `
+            : ""
+          }
+
+        </div>
+      `;
+
+    }).join("");
+
+  } catch (error) {
+
+    list.textContent = error.message;
+    message.textContent = "Order Load Failed";
+
+  }
+
+}
+
+
+// =========================
+// APPROVE / REJECT ORDER
+// =========================
+
+async function reviewOrder(orderId, action) {
+
+  if (!adminLoggedIn) return;
+
+  if (!Number.isInteger(orderId) || orderId < 1) {
+    alert("Invalid Order ID");
+    return;
+  }
+
+  let reason = "";
+
+  if (action === "approve") {
+
+    const confirmation = confirm(
+      "এই Order Approve করতে চাও?\n\n" +
+      "Approve করার আগে Order-এর সব তথ্য যাচাই করে নাও।"
+    );
+
+    if (!confirmation) return;
+
+  } else if (action === "reject") {
+
+    const confirmation = confirm(
+      "এই Order Reject করতে চাও?\n\n" +
+      "Wallet Pay Order হলে Backend Member-এর টাকা ফেরত দেওয়ার ব্যবস্থা করবে।"
+    );
+
+    if (!confirmation) return;
+
+    reason = prompt("Reject করার কারণ লিখতে পারো (ঐচ্ছিক):") || "";
+
+  } else {
+    return;
+  }
+
+  const message = document.getElementById("orderMessage");
+
+  message.textContent = "Processing order...";
+
+  try {
+
+    const endpoint =
+      "/api/admin/orders/" +
+      orderId + "/" + action;
+
+    const result = await api(endpoint, {
+      method: "POST",
+      body: JSON.stringify({
+        reason: reason.trim()
+      })
+    });
+
+    message.textContent =
+      result.message || "Order updated successfully.";
+
+    alert(
+      action === "approve"
+        ? "Order Approved Successfully!"
+        : "Order Rejected Successfully!"
+    );
+
+    await loadOrders();
+    await loadDashboard();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+    alert(error.message);
+
+    await loadOrders();
 
   }
 
@@ -727,7 +1023,8 @@ async function loadMoneyRequests() {
     count.textContent = "Total Requests: " + requests.length;
 
     if (!requests.length) {
-      list.innerHTML = '<div class="money-empty">এই Filter-এ কোনো Request পাওয়া যায়নি।</div>';
+      list.innerHTML =
+        '<div class="money-empty">এই Filter-এ কোনো Request পাওয়া যায়নি।</div>';
       return;
     }
 
@@ -838,7 +1135,7 @@ async function loadMoneyRequests() {
 
 
 // =========================
-// APPROVE / REJECT REQUEST
+// APPROVE / REJECT ADD MONEY
 // =========================
 
 async function reviewMoneyRequest(requestId, action) {
@@ -892,7 +1189,8 @@ async function reviewMoneyRequest(requestId, action) {
       })
     });
 
-    message.textContent = result.message || "Request updated successfully.";
+    message.textContent =
+      result.message || "Request updated successfully.";
 
     alert(
       action === "approve"
@@ -1049,7 +1347,8 @@ async function changeMemberStatus(memberId, action) {
       }
     );
 
-    message.textContent = data.message || "Status updated successfully.";
+    message.textContent =
+      data.message || "Status updated successfully.";
 
     await searchMembers();
     await loadDashboard();
@@ -1082,7 +1381,8 @@ async function showMemberHistory(memberId) {
     );
 
     if (!data.history || data.history.length === 0) {
-      message.textContent = "এই Member-এর কোনো Ban/Unban History নেই।";
+      message.textContent =
+        "এই Member-এর কোনো Ban/Unban History নেই।";
       return;
     }
 
@@ -1136,7 +1436,9 @@ async function checkServer() {
 }
 
 
-// ENTER KEY LOGIN / SEARCH
+// =========================
+// ENTER KEY
+// =========================
 
 document.getElementById("adminPassword").addEventListener("keydown", event => {
   if (event.key === "Enter") adminLogin();
@@ -1147,7 +1449,9 @@ document.getElementById("memberSearch").addEventListener("keydown", event => {
 });
 
 
+// =========================
 // START
+// =========================
 
 checkServer();
 checkAdminSession();
