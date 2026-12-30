@@ -3,15 +3,13 @@ import os
 import hashlib
 import secrets
 import hmac
+import threading
 from functools import wraps
 from contextlib import contextmanager
 
 import psycopg
 from psycopg.rows import dict_row
-from flask import (
-    Flask, jsonify, request, send_from_directory,
-    make_response, g
-)
+from flask import Flask, jsonify, request, send_from_directory, make_response, g
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__, static_folder=None)
@@ -21,7 +19,12 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 
 MEMBER_COOKIE = "nexus_member_session"
 ADMIN_COOKIE = "nexus_admin_session"
-SESSION_DAYS = 365
+
+MEMBER_SESSION_DAYS = 365
+ADMIN_SESSION_HOURS = 12
+
+_schema_ready = False
+_schema_lock = threading.Lock()
 
 
 @contextmanager
@@ -42,65 +45,105 @@ def hash_token(token):
 
 
 def create_tables():
-    with database() as conn:
-        with conn.cursor() as cur:
+    global _schema_ready
 
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS members (
-                    id BIGSERIAL PRIMARY KEY,
-                    member_id TEXT UNIQUE,
-                    name TEXT NOT NULL,
-                    username TEXT NOT NULL UNIQUE,
-                    password_hash TEXT NOT NULL,
-                    status TEXT NOT NULL DEFAULT 'active',
-                    created_at TIMESTAMPTZ DEFAULT NOW()
-                )
-            """)
+    if _schema_ready:
+        return
 
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS wallets (
-                    member_id BIGINT PRIMARY KEY
-                        REFERENCES members(id) ON DELETE CASCADE,
-                    balance NUMERIC(12,2) NOT NULL DEFAULT 0
-                )
-            """)
+    with _schema_lock:
+        if _schema_ready:
+            return
 
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS member_sessions (
-                    id BIGSERIAL PRIMARY KEY,
-                    member_id BIGINT NOT NULL
-                        REFERENCES members(id) ON DELETE CASCADE,
-                    token_hash TEXT UNIQUE NOT NULL,
-                    expires_at TIMESTAMPTZ NOT NULL,
-                    created_at TIMESTAMPTZ DEFAULT NOW()
-                )
-            """)
+        with database() as conn:
+            with conn.cursor() as cur:
 
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS admin_sessions (
-                    id BIGSERIAL PRIMARY KEY,
-                    token_hash TEXT UNIQUE NOT NULL,
-                    expires_at TIMESTAMPTZ NOT NULL,
-                    created_at TIMESTAMPTZ DEFAULT NOW()
-                )
-            """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS members (
+                        id BIGSERIAL PRIMARY KEY,
+                        member_id TEXT UNIQUE,
+                        name TEXT NOT NULL,
+                        username TEXT NOT NULL UNIQUE,
+                        password_hash TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                """)
 
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS member_status_logs (
-                    id BIGSERIAL PRIMARY KEY,
-                    member_id BIGINT NOT NULL
-                        REFERENCES members(id),
-                    action TEXT NOT NULL,
-                    admin_username TEXT NOT NULL,
-                    created_at TIMESTAMPTZ DEFAULT NOW()
-                )
-            """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS wallets (
+                        member_id BIGINT PRIMARY KEY
+                            REFERENCES members(id) ON DELETE CASCADE,
+                        balance NUMERIC(12,2) NOT NULL DEFAULT 0
+                    )
+                """)
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS member_sessions (
+                        id BIGSERIAL PRIMARY KEY,
+                        member_id BIGINT NOT NULL
+                            REFERENCES members(id) ON DELETE CASCADE,
+                        token_hash TEXT UNIQUE NOT NULL,
+                        expires_at TIMESTAMPTZ NOT NULL,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                """)
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS admin_sessions (
+                        id BIGSERIAL PRIMARY KEY,
+                        token_hash TEXT UNIQUE NOT NULL,
+                        expires_at TIMESTAMPTZ NOT NULL,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                """)
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS member_status_logs (
+                        id BIGSERIAL PRIMARY KEY,
+                        member_id BIGINT NOT NULL
+                            REFERENCES members(id),
+                        action TEXT NOT NULL,
+                        admin_username TEXT NOT NULL,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                """)
+
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS
+                    idx_member_sessions_token
+                    ON member_sessions(token_hash)
+                """)
+
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS
+                    idx_admin_sessions_token
+                    ON admin_sessions(token_hash)
+                """)
+
+        _schema_ready = True
 
 
 @app.before_request
 def prepare_database():
     if request.path.startswith("/api/") and request.path != "/api/health":
         create_tables()
+
+
+# Basic same-origin protection for browser requests.
+@app.before_request
+def check_request_origin():
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        if request.path.startswith("/api/"):
+            origin = request.headers.get("Origin")
+
+            if origin:
+                expected = request.scheme + "://" + request.host
+
+                if origin.rstrip("/") != expected.rstrip("/"):
+                    return jsonify({
+                        "success": False,
+                        "error": "Invalid request origin"
+                    }), 403
 
 
 def get_member():
@@ -112,7 +155,12 @@ def get_member():
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT m.id, m.member_id, m.name, m.username, m.status
+                SELECT
+                    m.id,
+                    m.member_id,
+                    m.name,
+                    m.username,
+                    m.status
                 FROM member_sessions s
                 JOIN members m ON m.id = s.member_id
                 WHERE s.token_hash = %s
@@ -142,9 +190,7 @@ def get_admin():
                   AND expires_at > NOW()
             """, (hash_token(token),))
 
-            session = cur.fetchone()
-
-    return session
+            return cur.fetchone()
 
 
 def member_required(func):
@@ -186,7 +232,11 @@ def create_member_session(member_id):
             cur.execute("""
                 INSERT INTO member_sessions
                 (member_id, token_hash, expires_at)
-                VALUES (%s, %s, NOW() + INTERVAL '365 days')
+                VALUES (
+                    %s,
+                    %s,
+                    NOW() + INTERVAL '365 days'
+                )
             """, (member_id, hash_token(token)))
 
     return token
@@ -200,17 +250,20 @@ def create_admin_session():
             cur.execute("""
                 INSERT INTO admin_sessions
                 (token_hash, expires_at)
-                VALUES (%s, NOW() + INTERVAL '365 days')
+                VALUES (
+                    %s,
+                    NOW() + INTERVAL '12 hours'
+                )
             """, (hash_token(token),))
 
     return token
 
 
-def set_session_cookie(response, cookie_name, token):
+def set_session_cookie(response, cookie_name, token, max_age):
     response.set_cookie(
         cookie_name,
         token,
-        max_age=SESSION_DAYS * 24 * 60 * 60,
+        max_age=max_age,
         httponly=True,
         secure=True,
         samesite="Lax",
@@ -219,6 +272,21 @@ def set_session_cookie(response, cookie_name, token):
     return response
 
 
+def clear_session_cookie(response, cookie_name):
+    response.delete_cookie(
+        cookie_name,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="Lax"
+    )
+    return response
+
+
+# =========================
+# WEBSITE PAGES
+# =========================
+
 @app.get("/")
 def home():
     return send_from_directory(BASE_DIR, "index.html")
@@ -226,6 +294,8 @@ def home():
 
 @app.get("/admin.html")
 def admin_page():
+    # This is the login page only.
+    # Dashboard data and admin actions require admin authentication.
     return send_from_directory(BASE_DIR, "admin.html")
 
 
@@ -233,6 +303,10 @@ def admin_page():
 def stylesheet():
     return send_from_directory(BASE_DIR, "style.css")
 
+
+# =========================
+# HEALTH CHECK
+# =========================
 
 @app.get("/api/health")
 def health():
@@ -250,7 +324,8 @@ def health():
         })
 
     except Exception:
-        app.logger.exception("Database health check failed")
+        app.logger.exception("Health check failed")
+
         return jsonify({
             "status": "online",
             "service": "NEXUS STORE",
@@ -274,20 +349,28 @@ def register():
     if not name or not username or not password:
         return jsonify({"error": "All fields are required"}), 400
 
+    if len(name) > 100:
+        return jsonify({"error": "Name is too long"}), 400
+
     if len(username) < 3 or len(username) > 30:
-        return jsonify({"error": "Username must be 3-30 characters"}), 400
+        return jsonify({
+            "error": "Username must be 3-30 characters"
+        }), 400
 
     if not username.replace("_", "").isalnum():
         return jsonify({"error": "Invalid username"}), 400
 
     if len(password) < 8:
-        return jsonify({"error": "Password must be at least 8 characters"}), 400
+        return jsonify({
+            "error": "Password must be at least 8 characters"
+        }), 400
 
     try:
         with database() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    INSERT INTO members (name, username, password_hash)
+                    INSERT INTO members
+                    (name, username, password_hash)
                     VALUES (%s, %s, %s)
                     RETURNING id
                 """, (
@@ -306,7 +389,7 @@ def register():
                     WHERE id = %s
                 """, (public_id, member_id))
 
-                # Every new member starts with exactly ৳0.
+                # New member always starts with zero balance.
                 cur.execute("""
                     INSERT INTO wallets (member_id, balance)
                     VALUES (%s, 0)
@@ -320,7 +403,12 @@ def register():
             "member_id": public_id
         }))
 
-        return set_session_cookie(response, MEMBER_COOKIE, token)
+        return set_session_cookie(
+            response,
+            MEMBER_COOKIE,
+            token,
+            MEMBER_SESSION_DAYS * 24 * 60 * 60
+        )
 
     except psycopg.errors.UniqueViolation:
         return jsonify({"error": "Username already exists"}), 409
@@ -331,7 +419,7 @@ def register():
 
 
 # =========================
-# MEMBER LOGIN / LOGOUT
+# MEMBER LOGIN
 # =========================
 
 @app.post("/api/login")
@@ -340,6 +428,9 @@ def login():
 
     username = str(data.get("username", "")).strip().lower()
     password = str(data.get("password", ""))
+
+    if not username or not password:
+        return jsonify({"error": "Username and password required"}), 400
 
     with database() as conn:
         with conn.cursor() as cur:
@@ -354,7 +445,9 @@ def login():
     if not member or not check_password_hash(
         member["password_hash"], password
     ):
-        return jsonify({"error": "Invalid username or password"}), 401
+        return jsonify({
+            "error": "Invalid username or password"
+        }), 401
 
     if member["status"] != "active":
         return jsonify({
@@ -370,8 +463,17 @@ def login():
         "member_id": member["member_id"]
     }))
 
-    return set_session_cookie(response, MEMBER_COOKIE, token)
+    return set_session_cookie(
+        response,
+        MEMBER_COOKIE,
+        token,
+        MEMBER_SESSION_DAYS * 24 * 60 * 60
+    )
 
+
+# =========================
+# MEMBER LOGOUT
+# =========================
 
 @app.post("/api/logout")
 def logout():
@@ -386,9 +488,13 @@ def logout():
                 """, (hash_token(token),))
 
     response = make_response(jsonify({"success": True}))
-    response.delete_cookie(MEMBER_COOKIE, path="/")
-    return response
 
+    return clear_session_cookie(response, MEMBER_COOKIE)
+
+
+# =========================
+# MEMBER PROFILE
+# =========================
 
 @app.get("/api/me")
 @member_required
@@ -411,7 +517,7 @@ def member_profile():
 
 
 # =========================
-# ADMIN LOGIN / LOGOUT
+# ADMIN LOGIN
 # =========================
 
 @app.post("/api/admin/login")
@@ -433,7 +539,9 @@ def admin_login():
         hmac.compare_digest(username, admin_username)
         and hmac.compare_digest(password, admin_password)
     ):
-        return jsonify({"error": "Invalid admin credentials"}), 401
+        return jsonify({
+            "error": "Invalid admin credentials"
+        }), 401
 
     token = create_admin_session()
 
@@ -442,8 +550,17 @@ def admin_login():
         "message": "Admin login successful"
     }))
 
-    return set_session_cookie(response, ADMIN_COOKIE, token)
+    return set_session_cookie(
+        response,
+        ADMIN_COOKIE,
+        token,
+        ADMIN_SESSION_HOURS * 60 * 60
+    )
 
+
+# =========================
+# ADMIN LOGOUT
+# =========================
 
 @app.post("/api/admin/logout")
 @admin_required
@@ -458,8 +575,8 @@ def admin_logout():
             """, (hash_token(token),))
 
     response = make_response(jsonify({"success": True}))
-    response.delete_cookie(ADMIN_COOKIE, path="/")
-    return response
+
+    return clear_session_cookie(response, ADMIN_COOKIE)
 
 
 # =========================
@@ -471,18 +588,24 @@ def admin_logout():
 def admin_dashboard():
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) AS total FROM members")
+
+            cur.execute("""
+                SELECT COUNT(*) AS total
+                FROM members
+            """)
             total = cur.fetchone()["total"]
 
             cur.execute("""
                 SELECT COUNT(*) AS total
-                FROM members WHERE status = 'active'
+                FROM members
+                WHERE status = 'active'
             """)
             active = cur.fetchone()["total"]
 
             cur.execute("""
                 SELECT COUNT(*) AS total
-                FROM members WHERE status = 'banned'
+                FROM members
+                WHERE status = 'banned'
             """)
             banned = cur.fetchone()["total"]
 
@@ -568,7 +691,9 @@ def ban_member(member_id):
                 return jsonify({"error": "Member not found"}), 404
 
             if member["status"] == "banned":
-                return jsonify({"error": "Member is already banned"}), 400
+                return jsonify({
+                    "error": "Member is already banned"
+                }), 400
 
             cur.execute("""
                 UPDATE members
@@ -576,7 +701,6 @@ def ban_member(member_id):
                 WHERE id = %s
             """, (member["id"],))
 
-            # Immediately revoke every login session of this member.
             cur.execute("""
                 DELETE FROM member_sessions
                 WHERE member_id = %s
@@ -618,7 +742,9 @@ def unban_member(member_id):
                 return jsonify({"error": "Member not found"}), 404
 
             if member["status"] == "active":
-                return jsonify({"error": "Member is already active"}), 400
+                return jsonify({
+                    "error": "Member is already active"
+                }), 400
 
             cur.execute("""
                 UPDATE members
@@ -648,7 +774,10 @@ def member_history(member_id):
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT action, admin_username, created_at
+                SELECT
+                    l.action,
+                    l.admin_username,
+                    l.created_at
                 FROM member_status_logs l
                 JOIN members m ON m.id = l.member_id
                 WHERE m.member_id = %s
@@ -662,6 +791,10 @@ def member_history(member_id):
         "history": history
     })
 
+
+# =========================
+# ERROR HANDLERS
+# =========================
 
 @app.errorhandler(404)
 def not_found(error):
