@@ -58,6 +58,26 @@
 .order-refresh{margin:12px 0}
 .check-player-btn{width:100%;padding:16px 20px;margin:12px 0 4px;border:none;border-radius:14px;background:linear-gradient(135deg,#278fff,#7b4dff);color:#fff;font-size:17px;font-weight:900;letter-spacing:.5px;cursor:pointer;box-shadow:0 6px 20px #278fff55;transition:transform .15s,box-shadow .15s}
 .check-player-btn:active{transform:scale(.97);box-shadow:0 3px 10px #278fff44}
+.pay-step{display:flex;align-items:center;gap:12px;margin:20px 0 14px;text-align:left}
+.pay-step-num{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#1da9e8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900}
+.pay-step h3{margin:0;color:#fff;font-size:19px}
+.pay-step p{margin:2px 0 0;color:#9fb0d8;font-size:13px}
+.pay-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pay-card{position:relative;display:flex;flex-direction:column;overflow:hidden;border:2px solid #d7dee9;border-radius:16px;background:#fff;color:#17233b;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s}
+.pay-card input{position:absolute;opacity:0;pointer-events:none}
+.pay-card:has(input:checked){border-color:#1da9e8;box-shadow:0 0 0 2px #1da9e855}
+.pay-card-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px 8px 14px;min-height:104px}
+.pay-wallet-icon{font-size:46px;line-height:1.1}
+.pay-logo-img{height:36px;width:auto;max-width:32%;object-fit:contain;background:#fff}
+.pay-store-name{font-size:16px;font-weight:900;color:#17233b}
+.pay-wallet-label{color:#1677d2;font-size:12px;font-weight:900;letter-spacing:2px}
+.pay-logos{display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
+.pay-logo{padding:4px 7px;border-radius:5px;color:#fff;font-size:11px;font-weight:900}
+.pay-logo-bkash{background:#e2136e}.pay-logo-nagad{background:#f6921e}.pay-logo-rocket{background:#8c3494}
+.pay-auto{color:#14507e;font-size:14px;font-weight:900}
+.pay-card-foot{padding:12px 6px;background:#eef1f6;color:#5b6b82;font-size:15px;font-weight:800}
+.pay-card-foot-blue{background:#1da9e8;color:#fff}
+@media(max-width:350px){.pay-store-name{font-size:14px}.pay-card-foot{font-size:13px}}
 @media(max-width:350px){.package-list{gap:7px!important}.package{padding:10px!important;font-size:12px}}
 </style>
 </head>
@@ -110,9 +130,19 @@
 <input id="playerInput" placeholder="Enter Player UID">
 <button class="check-player-btn" onclick="checkPlayer()">🔍 Check Player ID</button>
 <p id="playerMessage"></p>
-<h3>SELECT PAYMENT METHOD</h3>
-<div class="payment-option"><label><input type="radio" name="payment" value="wallet" checked onchange="updateOrderPaymentUI()"> Wallet Pay</label><strong id="walletAvailable">৳0</strong></div>
-<div class="payment-option"><label><input type="radio" name="payment" value="instant" onchange="updateOrderPaymentUI()"> Instant Payment</label><span>bKash • Nagad • Rocket</span></div>
+<div class="pay-step"><div class="pay-step-num">3</div><div><h3>Select Payment</h3><p>Choose how you want to pay</p></div></div>
+<div class="pay-cards">
+<label class="pay-card">
+<input type="radio" name="payment" value="wallet" checked onchange="updateOrderPaymentUI()">
+<span class="pay-card-body"><span class="pay-wallet-icon">👛</span><span class="pay-store-name">NEXUS STORE</span><span class="pay-wallet-label">WALLET PAY</span></span>
+<span class="pay-card-foot">Wallet (<span id="walletAvailable">৳0</span>)</span>
+</label>
+<label class="pay-card">
+<input type="radio" name="payment" value="instant" onchange="updateOrderPaymentUI()">
+<span class="pay-card-body"><span class="pay-logos"><span class="pay-logo pay-logo-bkash">bKash</span><span class="pay-logo pay-logo-nagad">Nagad</span><span class="pay-logo pay-logo-rocket">Rocket</span></span><span class="pay-auto">Auto Payment</span></span>
+<span class="pay-card-foot pay-card-foot-blue">Instant Pay</span>
+</label>
+</div>
 <div id="instantOrderBox" class="order-payment-details" style="display:none">
 <p><strong>Select Instant Payment Method</strong></p>
 <div class="order-methods">
