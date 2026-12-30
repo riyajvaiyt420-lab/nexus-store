@@ -1,4 +1,8 @@
 import os, hashlib, secrets, hmac, threading
+import json
+import urllib.request
+import urllib.parse
+import urllib.error
 from functools import wraps
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
@@ -245,6 +249,46 @@ def health():
         app.logger.exception("Health check failed")
         return jsonify({"status":"online","service":"NEXUS STORE","database":"error",
                         "message":"Database connection failed"}), 503
+
+# ================= FREE FIRE UID CHECK =================
+@app.get("/api/free-fire/player")
+def free_fire_player():
+    uid = request.args.get("uid", "").strip()
+    if not uid.isdigit() or not 5 <= len(uid) <= 15:
+        return jsonify({"success": False,
+                        "error": "সঠিক Free Fire UID দিন (৫-১৫ ডিজিট)।"}), 400
+    api_key = os.environ.get("FREE_FIRE_API_KEY", "").strip()
+    if not api_key:
+        return jsonify({"success": False,
+                        "error": "Free Fire API Key সেট করা নেই।"}), 503
+    url = "https://developers.freefirecommunity.com/api/v1/info?" + urllib.parse.urlencode({
+        "region": "sg", "uid": uid})
+    req = urllib.request.Request(url, headers={
+        "x-api-key": api_key, "User-Agent": "NexusStore/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        basic_info = data.get("basicInfo") or {}
+        nickname = str(basic_info.get("nickname") or "").strip()
+        if not nickname:
+            return jsonify({"success": False,
+                            "error": "এই UID-এর প্লেয়ার পাওয়া যায়নি।"}), 404
+        return jsonify({"success": True, "uid": uid, "nickname": nickname,
+                        "region": basic_info.get("region", "SG")})
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            message = "এই UID-এর প্লেয়ার পাওয়া যায়নি।"
+        elif e.code in (401, 403):
+            message = "API Key ভুল অথবা API Access নেই।"
+        elif e.code == 429:
+            message = "API Request Limit শেষ হয়েছে। পরে চেষ্টা করুন।"
+        else:
+            message = "Free Fire সার্ভার থেকে তথ্য পাওয়া যায়নি।"
+        return jsonify({"success": False, "error": message}), 502
+    except Exception:
+        app.logger.exception("Free Fire UID check failed")
+        return jsonify({"success": False,
+                        "error": "সার্ভারের সাথে সংযোগ করা যায়নি।"}), 502
 
 # ================= MEMBER AUTH =================
 @app.post("/api/register")
