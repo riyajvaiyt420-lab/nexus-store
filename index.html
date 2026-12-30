@@ -1,1 +1,384 @@
 
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10102b">
+  <title>NEXUS STORE</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">N</div>
+    <div>
+      <h2>NEXUS STORE</h2>
+      <small>PREMIUM DIGITAL STORE</small>
+    </div>
+  </div>
+  <button class="wallet" onclick="showPage('wallet')">
+    <small>WALLET BALANCE</small>
+    <strong id="headerBalance">৳80</strong>
+  </button>
+</header>
+
+<div class="notice" id="notice">
+  ⚡ Welcome to NEXUS STORE — Fast & Secure Service
+</div>
+
+<main>
+
+<section id="homePage" class="page active">
+  <div class="hero">
+    <span class="tag">✦ PREMIUM STORE</span>
+    <h1>Welcome to<br><span>NEXUS STORE</span></h1>
+    <p>Your trusted digital gaming store.</p>
+    <button onclick="showPage('games')">Explore Packages →</button>
+  </div>
+
+  <div class="section-heading">
+    <h3>🎮 Popular Games & Services</h3>
+    <span>VIEW ALL</span>
+  </div>
+
+  <div class="games-grid">
+    <button class="game" onclick="openGame('Free Fire')">
+      <div class="game-icon">🔥</div><b>Free Fire</b>
+    </button>
+    <button class="game" onclick="openGame('PUBG Mobile')">
+      <div class="game-icon">🎯</div><b>PUBG Mobile</b>
+    </button>
+    <button class="game" onclick="openGame('Blood Strike')">
+      <div class="game-icon">🩸</div><b>Blood Strike</b>
+    </button>
+    <button class="game" onclick="openGame('NEW STATE Mobile')">
+      <div class="game-icon">🚀</div><b>NEW STATE</b>
+    </button>
+    <button class="game" onclick="openGame('ScarFall 2.0')">
+      <div class="game-icon">⚔️</div><b>ScarFall 2.0</b>
+    </button>
+    <button class="game" onclick="openGame('Farlight 84')">
+      <div class="game-icon">🌌</div><b>Farlight 84</b>
+    </button>
+    <button class="game" onclick="openGame('Ludo King')">
+      <div class="game-icon">🎲</div><b>Ludo King</b>
+    </button>
+    <button class="game" onclick="openGame('CapCut Premium')">
+      <div class="game-icon">✂️</div><b>CapCut Premium</b>
+    </button>
+    <button class="game" onclick="openGame('WhatsApp Premium')">
+      <div class="game-icon">💬</div><b>WhatsApp Premium</b>
+    </button>
+  </div>
+
+  <div class="section-heading"><h3>🏆 Leaderboard</h3></div>
+  <div class="leaderboard">
+    <div>🥇 Member 01 <b>৳1200</b></div>
+    <div>🥈 Member 02 <b>৳900</b></div>
+    <div>🥉 Member 03 <b>৳700</b></div>
+  </div>
+
+  <div class="features">
+    <div>🛡️<small>Secure</small></div>
+    <div>⚡<small>Fast</small></div>
+    <div>🎧<small>Support</small></div>
+    <div>💎<small>Best Deal</small></div>
+  </div>
+</section>
+
+<section id="gamesPage" class="page">
+  <h2>🎮 All Games & Services</h2>
+  <p>Select your favorite service.</p>
+  <div class="games-grid" id="allGames"></div>
+</section>
+
+<section id="detailsPage" class="page">
+  <button class="back" onclick="showPage('games')">← Back</button>
+  <h2 id="selectedGame">Game Packages</h2>
+  <p>Select your package below.</p>
+  <div id="packages" class="package-list"></div>
+</section>
+
+<section id="checkoutPage" class="page">
+  <button class="back" onclick="showPage('details')">← Back</button>
+  <h2>ORDER DETAILS</h2>
+  <div class="checkout-card">
+    <h3 id="checkoutPackage">Selected Package</h3>
+    <h2 id="checkoutPrice">৳0</h2>
+    <label id="playerLabel">Player UID *</label>
+    <input id="playerInput" placeholder="Enter Player UID">
+    <button class="secondary" onclick="checkPlayer()">Check Player ID</button>
+    <p id="playerMessage"></p>
+
+    <h3>SELECT PAYMENT METHOD</h3>
+    <div class="payment-option">
+      <label><input type="radio" name="payment" value="wallet" checked> Wallet Pay</label>
+      <strong id="walletAvailable">৳80</strong>
+    </div>
+    <div class="payment-option">
+      <label><input type="radio" name="payment" value="instant"> Instant Payment</label>
+      <span>bKash • Nagad • Rocket</span>
+    </div>
+    <button class="primary" onclick="placeOrder()">Continue</button>
+  </div>
+</section>
+
+<section id="walletPage" class="page">
+  <h2>💰 My Wallet</h2>
+  <div class="balance-card">
+    <small>Your available balance</small>
+    <h1 id="walletBalance">৳80</h1>
+  </div>
+  <h3>Add Money</h3>
+  <div class="amounts">
+    <button onclick="selectAmount(50)">৳50</button>
+    <button onclick="selectAmount(100)">৳100</button>
+    <button onclick="selectAmount(200)">৳200</button>
+    <button onclick="selectAmount(500)">৳500</button>
+    <button onclick="selectAmount(1000)">৳1000</button>
+  </div>
+  <input id="customAmount" type="number" min="1" placeholder="Enter amount">
+  <h3>Select Payment Method</h3>
+  <div class="methods">
+    <button onclick="selectMethod('bKash')">bKash</button>
+    <button onclick="selectMethod('Nagad')">Nagad</button>
+    <button onclick="selectMethod('Rocket')">Rocket</button>
+  </div>
+  <p id="selectedMethod">No method selected</p>
+  <button class="primary" onclick="requestMoney()">Add Money Request</button>
+  <p class="hint">Demo mode: No real payment will be processed.</p>
+</section>
+
+<section id="ordersPage" class="page">
+  <h2>📦 My Orders</h2>
+  <div id="orderList" class="empty">
+    No orders yet.
+  </div>
+</section>
+
+<section id="accountPage" class="page">
+  <h2>👤 My Account</h2>
+  <div class="account-card">
+    <div class="avatar">N</div>
+    <h3 id="memberName">Guest Member</h3>
+    <p id="memberUsername">@guest</p>
+    <button onclick="showPage('login')">Member Login</button>
+    <button onclick="showPage('register')">Create Account</button>
+  </div>
+</section>
+
+<section id="loginPage" class="page">
+  <h2>Member Login</h2>
+  <input id="loginUsername" placeholder="Username">
+  <input id="loginPassword" type="password" placeholder="Password">
+  <button class="primary" onclick="login()">Login</button>
+  <p>Don't have an account? <a onclick="showPage('register')">Register</a></p>
+</section>
+
+<section id="registerPage" class="page">
+  <h2>Create Account</h2>
+  <input id="registerName" placeholder="Your Name">
+  <input id="registerUsername" placeholder="Choose Username">
+  <input id="registerPassword" type="password" placeholder="Create Password">
+  <button class="primary" onclick="register()">Register</button>
+  <p>Already registered? <a onclick="showPage('login')">Login</a></p>
+</section>
+
+</main>
+
+<nav class="bottom-nav">
+  <button onclick="showPage('home')">⌂<small>Home</small></button>
+  <button onclick="showPage('games')">🎮<small>Games</small></button>
+  <button class="add-button" onclick="showPage('wallet')">＋<small>Add Money</small></button>
+  <button onclick="showPage('orders')">📦<small>Orders</small></button>
+  <button onclick="showPage('account')">👤<small>Account</small></button>
+</nav>
+
+<div id="messageBox" class="message"></div>
+
+<script>
+const games = [
+  "Free Fire","PUBG Mobile","Blood Strike","NEW STATE Mobile",
+  "ScarFall 2.0","Farlight 84","Ludo King",
+  "CapCut Premium","WhatsApp Premium"
+];
+
+const packageData = {
+  "Free Fire":[
+    ["100 Diamonds",40],["310 Diamonds",240],
+    ["520 Diamonds",400],["1060 Diamonds",790]
+  ],
+  "PUBG Mobile":[
+    ["60 UC",85],["325 UC",420],["660 UC",830]
+  ],
+  "Blood Strike":[["Small Package",50],["Medium Package",150]],
+  "NEW STATE Mobile":[["Small Package",50],["Large Package",200]],
+  "ScarFall 2.0":[["Starter Package",50],["Premium Package",200]],
+  "Farlight 84":[["Small Package",50],["Large Package",200]],
+  "Ludo King":[["1K Coins",20],["10K Coins",100],["100K Coins",500],["500K Coins",1000]],
+  "CapCut Premium":[["1 Month",150],["3 Months",400]],
+  "WhatsApp Premium":[["Premium Package 1",100],["Premium Package 2",200]]
+};
+
+let balance = 80;
+let selectedGame = "";
+let selectedPackage = null;
+let selectedAmount = 0;
+let selectedPaymentMethod = "";
+let orders = [];
+
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  const page = document.getElementById(name + "Page");
+  if (page) page.classList.add("active");
+  window.scrollTo(0,0);
+}
+
+function openGame(name) {
+  selectedGame = name;
+  document.getElementById("selectedGame").textContent = name;
+  const list = document.getElementById("packages");
+  list.innerHTML = "";
+  (packageData[name] || []).forEach(item => {
+    const button = document.createElement("button");
+    button.className = "package";
+    button.innerHTML = `<b>${item[0]}</b><strong>৳${item[1]}</strong>`;
+    button.onclick = () => openCheckout(item);
+    list.appendChild(button);
+  });
+  showPage("details");
+}
+
+function openCheckout(item) {
+  selectedPackage = item;
+  document.getElementById("checkoutPackage").textContent = item[0];
+  document.getElementById("checkoutPrice").textContent = "৳" + item[1];
+
+  const labels = {
+    "Free Fire":"Player UID *",
+    "PUBG Mobile":"Character ID *",
+    "Blood Strike":"Player ID *",
+    "NEW STATE Mobile":"Character ID *",
+    "ScarFall 2.0":"Player ID *",
+    "Farlight 84":"Player ID *",
+    "Ludo King":"Player ID *",
+    "CapCut Premium":"Gmail *",
+    "WhatsApp Premium":"WhatsApp Number *"
+  };
+
+  document.getElementById("playerLabel").textContent = labels[selectedGame];
+  document.getElementById("playerInput").placeholder = labels[selectedGame];
+  document.getElementById("playerInput").value = "";
+  document.getElementById("playerMessage").textContent = "";
+  showPage("checkout");
+}
+
+function checkPlayer() {
+  const value = document.getElementById("playerInput").value.trim();
+  if (!value) return notify("Please enter your ID first.");
+  notify("Demo: ID check is not connected yet.");
+}
+
+function placeOrder() {
+  const player = document.getElementById("playerInput").value.trim();
+  if (!player) return notify("Please enter the required details.");
+
+  const payment = document.querySelector('input[name="payment"]:checked').value;
+  if (payment === "wallet" && balance < selectedPackage[1]) {
+    return notify("Insufficient wallet balance.");
+  }
+
+  if (payment === "instant") {
+    return notify("Instant payment is demo-only and not connected yet.");
+  }
+
+  balance -= selectedPackage[1];
+  orders.unshift({
+    game:selectedGame,
+    pack:selectedPackage[0],
+    price:selectedPackage[1],
+    status:"Pending"
+  });
+  updateBalance();
+  renderOrders();
+  notify("Demo order created. Pending approval.");
+  showPage("orders");
+}
+
+function updateBalance() {
+  document.getElementById("headerBalance").textContent = "৳" + balance;
+  document.getElementById("walletBalance").textContent = "৳" + balance;
+  document.getElementById("walletAvailable").textContent = "৳" + balance;
+}
+
+function renderOrders() {
+  const list = document.getElementById("orderList");
+  if (!orders.length) {
+    list.textContent = "No orders yet.";
+    return;
+  }
+  list.innerHTML = "";
+  orders.forEach(order => {
+    const item = document.createElement("div");
+    item.className = "order-item";
+    item.textContent = `${order.game} — ${order.pack} — ৳${order.price} — ${order.status}`;
+    list.appendChild(item);
+  });
+}
+
+function selectAmount(amount) {
+  selectedAmount = amount;
+  document.getElementById("customAmount").value = amount;
+}
+
+function selectMethod(method) {
+  selectedPaymentMethod = method;
+  document.getElementById("selectedMethod").textContent = "Selected: " + method;
+}
+
+function requestMoney() {
+  const amount = Number(document.getElementById("customAmount").value);
+  if (!amount || amount <= 0) return notify("Enter a valid amount.");
+  if (!selectedPaymentMethod) return notify("Select a payment method.");
+  notify("Demo only: Add Money request is not connected to a real payment service.");
+}
+
+function login() {
+  notify("Login system will be connected with the backend.");
+}
+
+function register() {
+  notify("Registration system will be connected with the backend.");
+}
+
+function notify(message) {
+  const box = document.getElementById("messageBox");
+  box.textContent = message;
+  box.classList.add("show");
+  setTimeout(() => box.classList.remove("show"), 2800);
+}
+
+document.getElementById("allGames").innerHTML = games.map(name =>
+  `<button class="game" onclick="openGame('${name}')"><div class="game-icon">🎮</div><b>${name}</b></button>`
+).join("");
+
+let notices = [
+  "⚡ Welcome to NEXUS STORE — Fast & Secure Service",
+  "💎 Explore our premium packages",
+  "🛡️ Secure service experience"
+];
+let noticeIndex = 0;
+setInterval(() => {
+  noticeIndex = (noticeIndex + 1) % notices.length;
+  document.getElementById("notice").textContent = notices[noticeIndex];
+},4000);
+
+updateBalance();
+renderOrders();
+</script>
+
+</body>
+</html>
