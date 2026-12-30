@@ -67,6 +67,7 @@
 .pay-card input{position:absolute;opacity:0;pointer-events:none}
 .pay-card:has(input:checked){border-color:#1da9e8;box-shadow:0 0 0 2px #1da9e855}
 .pay-card-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px 8px 14px;min-height:104px}
+.game-icon{overflow:hidden;padding:0!important}.game-icon img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .pay-wallet-icon{font-size:46px;line-height:1.1}
 .pay-logo-img{height:36px;width:auto;max-width:32%;object-fit:contain;background:#fff}
 .pay-store-name{font-size:16px;font-weight:900;color:#17233b}
@@ -98,15 +99,15 @@
 <div class="hero"><span class="tag">✦ PREMIUM STORE</span><h1>Welcome to<br><span>NEXUS STORE</span></h1><p>Your trusted digital gaming store.</p><button onclick="showPage('games')">Explore Packages →</button></div>
 <div class="section-heading"><h3>🎮 Popular Games &amp; Services</h3><span>VIEW ALL</span></div>
 <div class="games-grid">
-<button class="game" onclick="openGame('Free Fire')"><div class="game-icon">🔥</div><b>Free Fire</b></button>
-<button class="game" onclick="openGame('PUBG Mobile')"><div class="game-icon">🎯</div><b>PUBG Mobile</b></button>
-<button class="game" onclick="openGame('Blood Strike')"><div class="game-icon">🩸</div><b>Blood Strike</b></button>
-<button class="game" onclick="openGame('NEW STATE Mobile')"><div class="game-icon">🚀</div><b>NEW STATE</b></button>
-<button class="game" onclick="openGame('ScarFall 2.0')"><div class="game-icon">⚔️</div><b>ScarFall 2.0</b></button>
-<button class="game" onclick="openGame('Farlight 84')"><div class="game-icon">🌌</div><b>Farlight 84</b></button>
-<button class="game" onclick="openGame('Ludo King')"><div class="game-icon">🎲</div><b>Ludo King</b></button>
-<button class="game" onclick="openGame('CapCut Premium')"><div class="game-icon">✂️</div><b>CapCut Premium</b></button>
-<button class="game" onclick="openGame('WhatsApp Premium')"><div class="game-icon">💬</div><b>WhatsApp Premium</b></button>
+<button class="game" onclick="openGame('Free Fire')"><div class="game-icon"><img src="https://ph-files.imgix.net/ecd7330e-bacc-4444-af9e-be941d789d6b.png?auto=format" alt="Free Fire logo"></div><b>Free Fire</b></button>
+<button class="game" onclick="openGame('PUBG Mobile')"><div class="game-icon"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6d/98/24/6d9824dd-f75f-9bd6-221e-33324fedecb2/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/512x512bb.jpg" alt="PUBG Mobile logo"></div><b>PUBG Mobile</b></button>
+<button class="game" onclick="openGame('Blood Strike')"><div class="game-icon"><img src="https://play-lh.googleusercontent.com/RtRyinI05nKeWcl-kYeyh3r1DSPrOcAJNOaFCmp030WXP5f0J44nAb_eQIXWYvVUpA" alt="Blood Strike logo"></div><b>Blood Strike</b></button>
+<button class="game" onclick="openGame('NEW STATE Mobile')"><div class="game-icon"><img src="https://steambalance.cc/assets/images/services/pubg_new_state/icon@2x.webp?v=1797009181061" alt="NEW STATE Mobile logo"></div><b>NEW STATE</b></button>
+<button class="game" onclick="openGame('ScarFall 2.0')"><div class="game-icon"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/2e/e9/48/2ee948fc-5b04-c69d-df44-255ab425e957/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg" alt="ScarFall 2.0 logo"></div><b>ScarFall 2.0</b></button>
+<button class="game" onclick="openGame('Farlight 84')"><div class="game-icon"><img src="https://play-lh.googleusercontent.com/t1F-BjuuQoS-dSRA3Zboa1l46wntO0YlML42_-Fgk8xkPZcRA8R2fQtR0eaSnzKp8HkRmuTihOCqeOTJomLn=s512" alt="Farlight 84 logo"></div><b>Farlight 84</b></button>
+<button class="game" onclick="openGame('Ludo King')"><div class="game-icon"><img src="https://play-lh.googleusercontent.com/tR2s5_RBSpY_qLdBIGUsr9rFOL6DkqFqiUWc78XnDn9vye6TwBCvdi2bLqzb24-DTvU=s512" alt="Ludo King logo"></div><b>Ludo King</b></button>
+<button class="game" onclick="openGame('CapCut Premium')"><div class="game-icon"><img src="https://titulosvirais.com/__l5e/assets-v1/120729f3-5c35-45cc-bcc5-b6bb225259cd/capcut-logo-black.png" alt="CapCut Premium logo"></div><b>CapCut Premium</b></button>
+<button class="game" onclick="openGame('WhatsApp Premium')"><div class="game-icon"><img src="https://limova.io/assets/whatsapp-icon-BMDq9PWb.png" alt="WhatsApp Premium logo"></div><b>WhatsApp Premium</b></button>
 </div>
 <div class="section-heading"><h3>🏆 Leaderboard</h3></div>
 <div class="leaderboard"><div>🥇 Member 01 <b>৳1200</b></div><div>🥈 Member 02 <b>৳900</b></div><div>🥉 Member 03 <b>৳700</b></div></div>
@@ -549,10 +550,11 @@ function notify(message){
  const box=$("messageBox");box.textContent=message;box.classList.add("show");
  clearTimeout(messageTimer);messageTimer=setTimeout(()=>box.classList.remove("show"),4000);
 }
+const gameLogos={"Free Fire": "https://ph-files.imgix.net/ecd7330e-bacc-4444-af9e-be941d789d6b.png?auto=format", "PUBG Mobile": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6d/98/24/6d9824dd-f75f-9bd6-221e-33324fedecb2/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/512x512bb.jpg", "Blood Strike": "https://play-lh.googleusercontent.com/RtRyinI05nKeWcl-kYeyh3r1DSPrOcAJNOaFCmp030WXP5f0J44nAb_eQIXWYvVUpA", "NEW STATE Mobile": "https://steambalance.cc/assets/images/services/pubg_new_state/icon@2x.webp?v=1797009181061", "ScarFall 2.0": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/2e/e9/48/2ee948fc-5b04-c69d-df44-255ab425e957/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg", "Farlight 84": "https://play-lh.googleusercontent.com/t1F-BjuuQoS-dSRA3Zboa1l46wntO0YlML42_-Fgk8xkPZcRA8R2fQtR0eaSnzKp8HkRmuTihOCqeOTJomLn=s512", "Ludo King": "https://play-lh.googleusercontent.com/tR2s5_RBSpY_qLdBIGUsr9rFOL6DkqFqiUWc78XnDn9vye6TwBCvdi2bLqzb24-DTvU=s512", "CapCut Premium": "https://titulosvirais.com/__l5e/assets-v1/120729f3-5c35-45cc-bcc5-b6bb225259cd/capcut-logo-black.png", "WhatsApp Premium": "https://limova.io/assets/whatsapp-icon-BMDq9PWb.png"};
 const allGames=$("allGames");
 games.forEach(name=>{
  const button=document.createElement("button");button.className="game";
- const icon=document.createElement("div");icon.className="game-icon";icon.textContent="🎮";
+ const icon=document.createElement("div");icon.className="game-icon";const logoImg=document.createElement("img");logoImg.src=gameLogos[name]||"";logoImg.alt=name+" logo";icon.appendChild(logoImg);
  const title=document.createElement("b");title.textContent=name;
  button.append(icon,title);button.onclick=()=>openGame(name);allGames.appendChild(button);
 });
