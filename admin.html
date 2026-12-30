@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#090b20">
   <title>NEXUS STORE | Admin Panel</title>
   <link rel="stylesheet" href="/style.css">
+
   <style>
     .admin-wrap{max-width:700px;margin:auto;padding:15px}
     .admin-header{display:flex;justify-content:space-between;align-items:center;margin:12px 0 22px}
@@ -19,9 +20,12 @@
     .stat h2{color:var(--gold);margin-top:9px}
     .admin-btn{padding:11px 15px;border-radius:9px;background:linear-gradient(100deg,var(--primary),#268cfa);font-weight:bold;margin:5px 3px 5px 0}
     .danger{background:#a52e50}
-    .admin-item{padding:13px;background:var(--surface2);border-radius:10px;margin:9px 0;font-size:12px;line-height:1.8}
+    .success-btn{background:#087c55}
+    .admin-item{padding:13px;background:var(--surface2);border-radius:10px;margin:9px 0;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
     .admin-item strong{color:var(--gold)}
     .status{color:#ffc857;font-weight:bold}
+    .active-status{color:#20d99a;font-weight:bold}
+    .banned-status{color:#ff647c;font-weight:bold}
     .admin-login{max-width:400px;margin:55px auto}
     .admin-login h2{text-align:center;color:var(--gold);margin-bottom:20px}
     .admin-login .admin-btn{width:100%;margin-top:12px}
@@ -31,8 +35,15 @@
     .admin-nav{display:flex;gap:7px;overflow-x:auto;margin:15px 0}
     .admin-nav button{white-space:nowrap;background:var(--surface2);padding:10px;border-radius:9px;font-size:11px}
     .admin-nav button.active{background:var(--primary)}
+    .search-row{display:flex;gap:7px;margin:12px 0}
+    .search-row input{flex:1;min-width:0}
+    .member-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+    .member-actions button{font-size:11px;padding:9px 12px}
+    .message{font-size:12px;margin:10px 0;line-height:1.6}
+    .hidden{display:none!important}
   </style>
 </head>
+
 <body>
 
 <header class="topbar">
@@ -48,26 +59,43 @@
 
 <main class="admin-wrap">
 
+  <!-- ADMIN LOGIN -->
+
   <section id="loginSection" class="admin-login">
     <div class="admin-card">
       <h2>🛡️ ADMIN LOGIN</h2>
+
       <p style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:20px">
         Authorized administrator access only
       </p>
 
       <label>Admin Username</label>
-      <input id="adminUsername" autocomplete="username" placeholder="Enter admin username">
+      <input
+        id="adminUsername"
+        autocomplete="username"
+        placeholder="Enter admin username"
+      >
 
       <label>Admin Password</label>
-      <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password">
+      <input
+        id="adminPassword"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Enter admin password"
+      >
 
-      <button class="admin-btn" onclick="adminLogin()">Secure Login</button>
+      <button class="admin-btn" id="loginButton" onclick="adminLogin()">
+        Secure Login
+      </button>
 
       <p id="loginMessage" class="admin-note">
         Admin access requires backend verification.
       </p>
     </div>
   </section>
+
+
+  <!-- ADMIN DASHBOARD -->
 
   <section id="dashboardSection" style="display:none">
 
@@ -76,27 +104,41 @@
         <h2>ADMIN DASHBOARD</h2>
         <small style="color:var(--muted)">NEXUS STORE Management</small>
       </div>
-      <button class="admin-btn danger" onclick="adminLogout()">Logout</button>
+
+      <button class="admin-btn danger" onclick="adminLogout()">
+        Logout
+      </button>
     </div>
 
+
+    <!-- STATISTICS -->
+
     <div class="admin-stat">
+
       <div class="stat">
         <small>Total Members</small>
         <h2 id="totalMembers">0</h2>
       </div>
+
       <div class="stat">
-        <small>Total Orders</small>
-        <h2 id="totalOrders">0</h2>
+        <small>Active Members</small>
+        <h2 id="activeMembers">0</h2>
       </div>
+
       <div class="stat">
-        <small>Pending Orders</small>
-        <h2 id="pendingOrders">0</h2>
+        <small>Banned Members</small>
+        <h2 id="bannedMembers">0</h2>
       </div>
+
       <div class="stat">
-        <small>Pending Add Money</small>
-        <h2 id="pendingMoney">0</h2>
+        <small>Total Wallet Balance</small>
+        <h2 id="totalWallet">৳0</h2>
       </div>
+
     </div>
+
+
+    <!-- NAVIGATION -->
 
     <div class="admin-nav">
       <button class="active" onclick="showAdminTab('orders',this)">📦 Orders</button>
@@ -105,69 +147,238 @@
       <button onclick="showAdminTab('wallets',this)">👛 Wallets</button>
     </div>
 
+
+    <!-- ORDERS -->
+
     <section id="ordersTab" class="admin-section active">
       <div class="admin-card">
         <h3>📦 Order Management</h3>
-        <div id="ordersList">Backend connection pending.</div>
+        <div id="ordersList" class="admin-note">
+          Orders API এখনো সংযুক্ত হয়নি।
+        </div>
       </div>
     </section>
+
+
+    <!-- ADD MONEY -->
 
     <section id="moneyTab" class="admin-section">
       <div class="admin-card">
         <h3>💰 Add Money Requests</h3>
-        <div id="moneyList">Backend connection pending.</div>
+        <div id="moneyList" class="admin-note">
+          Add Money API এখনো সংযুক্ত হয়নি।
+        </div>
       </div>
     </section>
 
+
+    <!-- MEMBERS -->
+
     <section id="membersTab" class="admin-section">
+
       <div class="admin-card">
+
         <h3>👥 Member Management</h3>
-        <div id="membersList">Backend connection pending.</div>
+
+        <p class="admin-note">
+          Member ID, Username অথবা Name দিয়ে মেম্বার খুঁজুন।
+        </p>
+
+        <div class="search-row">
+          <input
+            id="memberSearch"
+            placeholder="যেমন: NXS-10001"
+            autocomplete="off"
+          >
+
+          <button class="admin-btn" onclick="searchMembers()">
+            Search
+          </button>
+        </div>
+
+        <p id="memberMessage" class="message"></p>
+
+        <div id="membersList">
+          Members loading...
+        </div>
+
       </div>
+
     </section>
+
+
+    <!-- WALLETS -->
 
     <section id="walletsTab" class="admin-section">
       <div class="admin-card">
         <h3>👛 Wallet Management</h3>
-        <div id="walletList">Backend connection pending.</div>
+
+        <p class="admin-note">
+          Wallet-এর মোট ব্যালেন্স Dashboard-এ দেখা যাবে।
+          Wallet পরিবর্তন ও Transaction Management পরবর্তী ধাপে যুক্ত হবে।
+        </p>
       </div>
     </section>
 
+
+    <!-- SYSTEM STATUS -->
+
     <div class="admin-card">
       <h3>⚙️ System Status</h3>
-      <p id="systemStatus" class="admin-note">Checking backend...</p>
-      <button class="admin-btn" onclick="loadDashboard()">Refresh Dashboard</button>
+
+      <p id="systemStatus" class="admin-note">
+        Checking backend...
+      </p>
+
+      <button class="admin-btn" onclick="loadDashboard()">
+        Refresh Dashboard
+      </button>
     </div>
 
   </section>
+
 </main>
 
+
 <script>
-let adminToken = "";
+
+let adminLoggedIn = false;
+
+async function api(url, options = {}) {
+
+  const response = await fetch(url, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+
+  return data;
+}
+
+
+// =========================
+// ADMIN LOGIN
+// =========================
 
 async function adminLogin() {
+
   const username = document.getElementById("adminUsername").value.trim();
   const password = document.getElementById("adminPassword").value;
   const message = document.getElementById("loginMessage");
+  const button = document.getElementById("loginButton");
 
   if (!username || !password) {
     message.textContent = "Username ও Password দিন।";
     return;
   }
 
-  message.textContent = "Backend authentication এখনো তৈরি হয়নি।";
+  button.disabled = true;
+  button.textContent = "Please wait...";
+  message.textContent = "Verifying admin credentials...";
 
-  // আসল Admin Login পরবর্তী Backend ধাপে যুক্ত হবে।
+  try {
+
+    await api("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({
+        username,
+        password
+      })
+    });
+
+    adminLoggedIn = true;
+
+    document.getElementById("adminPassword").value = "";
+
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+
+    await loadDashboard();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = "Secure Login";
+
+  }
 }
 
-function adminLogout() {
-  adminToken = "";
+
+// =========================
+// ADMIN SESSION CHECK
+// =========================
+
+async function checkAdminSession() {
+
+  try {
+
+    await api("/api/admin/dashboard");
+
+    adminLoggedIn = true;
+
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+
+    await loadDashboard();
+
+  } catch (error) {
+
+    adminLoggedIn = false;
+
+    document.getElementById("dashboardSection").style.display = "none";
+    document.getElementById("loginSection").style.display = "block";
+
+  }
+
+}
+
+
+// =========================
+// ADMIN LOGOUT
+// =========================
+
+async function adminLogout() {
+
+  try {
+    await api("/api/admin/logout", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+  } catch (error) {
+    console.log(error.message);
+  }
+
+  adminLoggedIn = false;
+
   document.getElementById("dashboardSection").style.display = "none";
   document.getElementById("loginSection").style.display = "block";
   document.getElementById("adminPassword").value = "";
+
+  document.getElementById("loginMessage").textContent =
+    "You have been logged out.";
+
 }
 
+
+// =========================
+// ADMIN TABS
+// =========================
+
 function showAdminTab(tab, button) {
+
   document.querySelectorAll(".admin-section").forEach(section => {
     section.classList.remove("active");
   });
@@ -178,26 +389,312 @@ function showAdminTab(tab, button) {
 
   document.getElementById(tab + "Tab").classList.add("active");
   button.classList.add("active");
+
+  if (tab === "members") {
+    searchMembers();
+  }
+
 }
+
+
+// =========================
+// DASHBOARD DATA
+// =========================
 
 async function loadDashboard() {
+
   const status = document.getElementById("systemStatus");
-  status.textContent = "Backend API এখনো সংযুক্ত হয়নি।";
+
+  if (!adminLoggedIn) return;
+
+  status.textContent = "Loading dashboard...";
+
+  try {
+
+    const data = await api("/api/admin/dashboard");
+
+    document.getElementById("totalMembers").textContent =
+      data.members ?? 0;
+
+    document.getElementById("activeMembers").textContent =
+      data.active_members ?? 0;
+
+    document.getElementById("bannedMembers").textContent =
+      data.banned_members ?? 0;
+
+    document.getElementById("totalWallet").textContent =
+      "৳" + Number(data.total_wallet_balance || 0).toFixed(2);
+
+    status.textContent =
+      "Server: Online | Database: Connected | Admin: Verified";
+
+  } catch (error) {
+
+    status.textContent = error.message;
+
+    if (error.message.toLowerCase().includes("admin")) {
+      adminLoggedIn = false;
+      document.getElementById("dashboardSection").style.display = "none";
+      document.getElementById("loginSection").style.display = "block";
+    }
+
+  }
+
 }
+
+
+// =========================
+// SAFE HTML TEXT
+// =========================
+
+function escapeHTML(value) {
+
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+
+}
+
+
+// =========================
+// MEMBER SEARCH
+// =========================
+
+async function searchMembers() {
+
+  const search = document.getElementById("memberSearch").value.trim();
+
+  const list = document.getElementById("membersList");
+  const message = document.getElementById("memberMessage");
+
+  if (!adminLoggedIn) return;
+
+  list.textContent = "Searching members...";
+  message.textContent = "";
+
+  try {
+
+    const data = await api(
+      "/api/admin/members?search=" + encodeURIComponent(search)
+    );
+
+    const members = data.members || [];
+
+    if (!members.length) {
+      list.textContent = "কোনো Member পাওয়া যায়নি।";
+      return;
+    }
+
+    list.innerHTML = members.map(member => {
+
+      const isBanned = member.status === "banned";
+
+      return `
+        <div class="admin-item">
+
+          <strong>Member ID:</strong>
+          ${escapeHTML(member.member_id)}
+          <br>
+
+          <strong>Name:</strong>
+          ${escapeHTML(member.name)}
+          <br>
+
+          <strong>Username:</strong>
+          ${escapeHTML(member.username)}
+          <br>
+
+          <strong>Wallet:</strong>
+          ৳${Number(member.balance || 0).toFixed(2)}
+          <br>
+
+          <strong>Status:</strong>
+
+          <span class="${isBanned ? "banned-status" : "active-status"}">
+            ${isBanned ? "BANNED" : "ACTIVE"}
+          </span>
+
+          <div class="member-actions">
+
+            ${
+              isBanned
+              ? `
+                <button
+                  class="admin-btn success-btn"
+                  onclick="changeMemberStatus('${escapeHTML(member.member_id)}','unban')">
+                  Unban Member
+                </button>
+              `
+              : `
+                <button
+                  class="admin-btn danger"
+                  onclick="changeMemberStatus('${escapeHTML(member.member_id)}','ban')">
+                  Ban Member
+                </button>
+              `
+            }
+
+            <button
+              class="admin-btn"
+              onclick="showMemberHistory('${escapeHTML(member.member_id)}')">
+              History
+            </button>
+
+          </div>
+
+        </div>
+      `;
+
+    }).join("");
+
+  } catch (error) {
+
+    list.textContent = error.message;
+
+  }
+
+}
+
+
+// =========================
+// MEMBER BAN / UNBAN
+// =========================
+
+async function changeMemberStatus(memberId, action) {
+
+  const isBan = action === "ban";
+
+  const confirmation = confirm(
+    isBan
+      ? "এই Member-কে Ban করতে চাও? তার Login বন্ধ হয়ে যাবে।"
+      : "এই Member-কে Unban করতে চাও?"
+  );
+
+  if (!confirmation) return;
+
+  const message = document.getElementById("memberMessage");
+
+  message.textContent = "Processing...";
+
+  try {
+
+    const data = await api(
+      "/api/admin/members/" +
+      encodeURIComponent(memberId) +
+      "/" + action,
+      {
+        method: "POST",
+        body: JSON.stringify({})
+      }
+    );
+
+    message.textContent = data.message || "Status updated successfully.";
+
+    await searchMembers();
+    await loadDashboard();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+
+// =========================
+// MEMBER BAN HISTORY
+// =========================
+
+async function showMemberHistory(memberId) {
+
+  const message = document.getElementById("memberMessage");
+
+  message.textContent = "Loading member history...";
+
+  try {
+
+    const data = await api(
+      "/api/admin/members/" +
+      encodeURIComponent(memberId) +
+      "/history"
+    );
+
+    if (!data.history || data.history.length === 0) {
+      message.textContent = "এই Member-এর কোনো Ban/Unban History নেই।";
+      return;
+    }
+
+    const historyText = data.history.map(item => {
+
+      return (
+        item.action.toUpperCase() +
+        " | Admin: " + item.admin_username +
+        " | " + new Date(item.created_at).toLocaleString()
+      );
+
+    }).join("\n");
+
+    alert(
+      "MEMBER HISTORY: " + memberId + "\n\n" + historyText
+    );
+
+    message.textContent = "History loaded.";
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+
+// =========================
+// SERVER CHECK
+// =========================
 
 async function checkServer() {
+
   try {
+
     const response = await fetch("/api/health");
     const data = await response.json();
+
     document.getElementById("systemStatus").textContent =
-      "Server: " + data.status + " | " + data.service;
+      "Server: " + data.status +
+      " | Database: " + data.database;
+
   } catch (error) {
+
     document.getElementById("systemStatus").textContent =
       "Backend connection failed.";
+
   }
+
 }
 
+
+// ENTER KEY LOGIN / SEARCH
+
+document.getElementById("adminPassword").addEventListener("keydown", event => {
+  if (event.key === "Enter") adminLogin();
+});
+
+document.getElementById("memberSearch").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchMembers();
+});
+
+
+// START
+
 checkServer();
+checkAdminSession();
+
 </script>
 
 </body>
