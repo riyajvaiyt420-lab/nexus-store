@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -21,7 +20,7 @@
   </div>
   <button class="wallet" onclick="showPage('wallet')">
     <small>WALLET BALANCE</small>
-    <strong id="headerBalance">৳80</strong>
+    <strong id="headerBalance">৳0</strong>
   </button>
 </header>
 
@@ -116,7 +115,7 @@
     <h3>SELECT PAYMENT METHOD</h3>
     <div class="payment-option">
       <label><input type="radio" name="payment" value="wallet" checked> Wallet Pay</label>
-      <strong id="walletAvailable">৳80</strong>
+      <strong id="walletAvailable">৳0</strong>
     </div>
     <div class="payment-option">
       <label><input type="radio" name="payment" value="instant"> Instant Payment</label>
@@ -130,7 +129,7 @@
   <h2>💰 My Wallet</h2>
   <div class="balance-card">
     <small>Your available balance</small>
-    <h1 id="walletBalance">৳80</h1>
+    <h1 id="walletBalance">৳0</h1>
   </div>
   <h3>Add Money</h3>
   <div class="amounts">
@@ -165,25 +164,34 @@
     <div class="avatar">N</div>
     <h3 id="memberName">Guest Member</h3>
     <p id="memberUsername">@guest</p>
-    <button onclick="showPage('login')">Member Login</button>
-    <button onclick="showPage('register')">Create Account</button>
+    <p id="memberId"></p>
+
+    <div id="guestButtons">
+      <button onclick="showPage('login')">Member Login</button>
+      <button onclick="showPage('register')">Create Account</button>
+    </div>
+
+    <div id="loggedInButtons" style="display:none">
+      <button onclick="refreshMember()">Refresh Account</button>
+      <button onclick="logout()">Logout</button>
+    </div>
   </div>
 </section>
 
 <section id="loginPage" class="page">
   <h2>Member Login</h2>
-  <input id="loginUsername" placeholder="Username">
-  <input id="loginPassword" type="password" placeholder="Password">
-  <button class="primary" onclick="login()">Login</button>
+  <input id="loginUsername" placeholder="Username" autocomplete="username">
+  <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="primary" id="loginButton" onclick="login()">Login</button>
   <p>Don't have an account? <a onclick="showPage('register')">Register</a></p>
 </section>
 
 <section id="registerPage" class="page">
   <h2>Create Account</h2>
-  <input id="registerName" placeholder="Your Name">
-  <input id="registerUsername" placeholder="Choose Username">
-  <input id="registerPassword" type="password" placeholder="Create Password">
-  <button class="primary" onclick="register()">Register</button>
+  <input id="registerName" placeholder="Your Name" autocomplete="name">
+  <input id="registerUsername" placeholder="Choose Username" autocomplete="username">
+  <input id="registerPassword" type="password" placeholder="Create Password" autocomplete="new-password">
+  <button class="primary" id="registerButton" onclick="register()">Register</button>
   <p>Already registered? <a onclick="showPage('login')">Login</a></p>
 </section>
 
@@ -223,39 +231,261 @@ const packageData = {
   "WhatsApp Premium":[["Premium Package 1",100],["Premium Package 2",200]]
 };
 
-let balance = 80;
+let balance = 0;
 let selectedGame = "";
 let selectedPackage = null;
 let selectedAmount = 0;
 let selectedPaymentMethod = "";
 let orders = [];
+let currentMember = null;
 
 function showPage(name) {
+  if (name === "wallet" || name === "orders") {
+    if (!currentMember) {
+      notify("Please login to continue.");
+      showPage("login");
+      return;
+    }
+  }
+
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
   const page = document.getElementById(name + "Page");
   if (page) page.classList.add("active");
   window.scrollTo(0,0);
 }
 
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (error) {
+    data = {};
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || data.error || "Request failed. Please try again.");
+  }
+
+  return data;
+}
+
+function formatMoney(amount) {
+  const value = Number(amount);
+  return "৳" + (Number.isFinite(value) ? value : 0);
+}
+
+function updateBalance() {
+  document.getElementById("headerBalance").textContent = formatMoney(balance);
+  document.getElementById("walletBalance").textContent = formatMoney(balance);
+  document.getElementById("walletAvailable").textContent = formatMoney(balance);
+}
+
+function updateAccountUI() {
+  const guestButtons = document.getElementById("guestButtons");
+  const loggedInButtons = document.getElementById("loggedInButtons");
+
+  if (currentMember) {
+    document.getElementById("memberName").textContent =
+      currentMember.name || "Member";
+
+    document.getElementById("memberUsername").textContent =
+      "@" + (currentMember.username || "");
+
+    document.getElementById("memberId").textContent =
+      currentMember.member_id || "";
+
+    guestButtons.style.display = "none";
+    loggedInButtons.style.display = "block";
+  } else {
+    document.getElementById("memberName").textContent = "Guest Member";
+    document.getElementById("memberUsername").textContent = "@guest";
+    document.getElementById("memberId").textContent = "";
+
+    guestButtons.style.display = "block";
+    loggedInButtons.style.display = "none";
+  }
+
+  updateBalance();
+}
+
+function applyMemberData(data) {
+  const member = data.member || data.user || data;
+
+  currentMember = {
+    name: member.name,
+    username: member.username,
+    member_id: member.member_id
+  };
+
+  balance = Number(
+    data.balance ??
+    data.wallet_balance ??
+    member.balance ??
+    0
+  );
+
+  if (!Number.isFinite(balance)) balance = 0;
+
+  updateAccountUI();
+}
+
+async function loadMember() {
+  try {
+    const data = await apiRequest("/api/me");
+    applyMemberData(data);
+  } catch (error) {
+    currentMember = null;
+    balance = 0;
+    updateAccountUI();
+  }
+}
+
+async function refreshMember() {
+  try {
+    await loadMember();
+
+    if (currentMember) {
+      notify("Account refreshed successfully.");
+    } else {
+      notify("Please login again.");
+      showPage("login");
+    }
+  } catch (error) {
+    notify(error.message);
+  }
+}
+
+async function login() {
+  const username = document.getElementById("loginUsername").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  if (!username || !password) {
+    return notify("Enter username and password.");
+  }
+
+  const button = document.getElementById("loginButton");
+  button.disabled = true;
+  button.textContent = "Logging in...";
+
+  try {
+    await apiRequest("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password })
+    });
+
+    await loadMember();
+
+    if (!currentMember) {
+      throw new Error("Login succeeded but account information could not be loaded.");
+    }
+
+    document.getElementById("loginPassword").value = "";
+    notify("Login successful. Welcome to NEXUS STORE!");
+    showPage("account");
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Login";
+  }
+}
+
+async function register() {
+  const name = document.getElementById("registerName").value.trim();
+  const username = document.getElementById("registerUsername").value.trim();
+  const password = document.getElementById("registerPassword").value;
+
+  if (!name || !username || !password) {
+    return notify("Please fill in all fields.");
+  }
+
+  if (password.length < 6) {
+    return notify("Password must be at least 6 characters.");
+  }
+
+  const button = document.getElementById("registerButton");
+  button.disabled = true;
+  button.textContent = "Creating account...";
+
+  try {
+    await apiRequest("/api/register", {
+      method: "POST",
+      body: JSON.stringify({ name, username, password })
+    });
+
+    await loadMember();
+
+    if (!currentMember) {
+      throw new Error("Account created, but automatic login failed. Please login.");
+    }
+
+    document.getElementById("registerPassword").value = "";
+    notify("Account created successfully! Starting balance: ৳0.");
+    showPage("account");
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Register";
+  }
+}
+
+async function logout() {
+  try {
+    await apiRequest("/api/logout", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+  } catch (error) {
+    // Local account display is cleared even if the server request fails.
+  }
+
+  currentMember = null;
+  balance = 0;
+  updateAccountUI();
+  notify("You have been logged out.");
+  showPage("home");
+}
+
 function openGame(name) {
   selectedGame = name;
   document.getElementById("selectedGame").textContent = name;
+
   const list = document.getElementById("packages");
   list.innerHTML = "";
+
   (packageData[name] || []).forEach(item => {
     const button = document.createElement("button");
     button.className = "package";
-    button.innerHTML = `<b>${item[0]}</b><strong>৳${item[1]}</strong>`;
+
+    const title = document.createElement("b");
+    title.textContent = item[0];
+
+    const price = document.createElement("strong");
+    price.textContent = formatMoney(item[1]);
+
+    button.append(title, price);
     button.onclick = () => openCheckout(item);
     list.appendChild(button);
   });
+
   showPage("details");
 }
 
 function openCheckout(item) {
   selectedPackage = item;
+
   document.getElementById("checkoutPackage").textContent = item[0];
-  document.getElementById("checkoutPrice").textContent = "৳" + item[1];
+  document.getElementById("checkoutPrice").textContent = formatMoney(item[1]);
 
   const labels = {
     "Free Fire":"Player UID *",
@@ -273,58 +503,55 @@ function openCheckout(item) {
   document.getElementById("playerInput").placeholder = labels[selectedGame];
   document.getElementById("playerInput").value = "";
   document.getElementById("playerMessage").textContent = "";
+
   showPage("checkout");
 }
 
 function checkPlayer() {
   const value = document.getElementById("playerInput").value.trim();
+
   if (!value) return notify("Please enter your ID first.");
+
   notify("Demo: ID check is not connected yet.");
 }
 
 function placeOrder() {
+  if (!currentMember) {
+    notify("Please login first.");
+    showPage("login");
+    return;
+  }
+
   const player = document.getElementById("playerInput").value.trim();
-  if (!player) return notify("Please enter the required details.");
+
+  if (!player) {
+    return notify("Please enter the required details.");
+  }
 
   const payment = document.querySelector('input[name="payment"]:checked').value;
+
   if (payment === "wallet" && balance < selectedPackage[1]) {
     return notify("Insufficient wallet balance.");
   }
 
-  if (payment === "instant") {
-    return notify("Instant payment is demo-only and not connected yet.");
-  }
-
-  balance -= selectedPackage[1];
-  orders.unshift({
-    game:selectedGame,
-    pack:selectedPackage[0],
-    price:selectedPackage[1],
-    status:"Pending"
-  });
-  updateBalance();
-  renderOrders();
-  notify("Demo order created. Pending approval.");
-  showPage("orders");
-}
-
-function updateBalance() {
-  document.getElementById("headerBalance").textContent = "৳" + balance;
-  document.getElementById("walletBalance").textContent = "৳" + balance;
-  document.getElementById("walletAvailable").textContent = "৳" + balance;
+  notify("Order system is not connected to the server yet. No money was deducted.");
 }
 
 function renderOrders() {
   const list = document.getElementById("orderList");
+
   if (!orders.length) {
     list.textContent = "No orders yet.";
     return;
   }
+
   list.innerHTML = "";
+
   orders.forEach(order => {
     const item = document.createElement("div");
     item.className = "order-item";
-    item.textContent = `${order.game} — ${order.pack} — ৳${order.price} — ${order.status}`;
+    item.textContent =
+      `${order.game} — ${order.pack} — ${formatMoney(order.price)} — ${order.status}`;
     list.appendChild(item);
   });
 }
@@ -340,44 +567,72 @@ function selectMethod(method) {
 }
 
 function requestMoney() {
+  if (!currentMember) {
+    notify("Please login first.");
+    showPage("login");
+    return;
+  }
+
   const amount = Number(document.getElementById("customAmount").value);
-  if (!amount || amount <= 0) return notify("Enter a valid amount.");
-  if (!selectedPaymentMethod) return notify("Select a payment method.");
-  notify("Demo only: Add Money request is not connected to a real payment service.");
-}
 
-function login() {
-  notify("Login system will be connected with the backend.");
-}
+  if (!amount || amount <= 0) {
+    return notify("Enter a valid amount.");
+  }
 
-function register() {
-  notify("Registration system will be connected with the backend.");
+  if (!selectedPaymentMethod) {
+    return notify("Select a payment method.");
+  }
+
+  notify("Add Money backend is not connected yet. No payment was processed.");
 }
 
 function notify(message) {
   const box = document.getElementById("messageBox");
   box.textContent = message;
   box.classList.add("show");
+
   setTimeout(() => box.classList.remove("show"), 2800);
 }
 
-document.getElementById("allGames").innerHTML = games.map(name =>
-  `<button class="game" onclick="openGame('${name}')"><div class="game-icon">🎮</div><b>${name}</b></button>`
-).join("");
+document.getElementById("allGames").innerHTML = "";
+
+games.forEach(name => {
+  const button = document.createElement("button");
+  button.className = "game";
+
+  const icon = document.createElement("div");
+  icon.className = "game-icon";
+  icon.textContent = "🎮";
+
+  const title = document.createElement("b");
+  title.textContent = name;
+
+  button.append(icon, title);
+  button.onclick = () => openGame(name);
+
+  document.getElementById("allGames").appendChild(button);
+});
 
 let notices = [
   "⚡ Welcome to NEXUS STORE — Fast & Secure Service",
   "💎 Explore our premium packages",
   "🛡️ Secure service experience"
 ];
+
 let noticeIndex = 0;
+
 setInterval(() => {
   noticeIndex = (noticeIndex + 1) % notices.length;
   document.getElementById("notice").textContent = notices[noticeIndex];
-},4000);
+}, 4000);
 
+balance = 0;
 updateBalance();
 renderOrders();
+updateAccountUI();
+
+// Check existing server login when the website opens.
+loadMember();
 </script>
 
 </body>
