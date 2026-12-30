@@ -1,1 +1,204 @@
 
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b20">
+  <title>NEXUS STORE | Admin Panel</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .admin-wrap{max-width:700px;margin:auto;padding:15px}
+    .admin-header{display:flex;justify-content:space-between;align-items:center;margin:12px 0 22px}
+    .admin-header h2{font-size:19px;color:var(--gold)}
+    .admin-card{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:17px;margin:13px 0}
+    .admin-card h3{font-size:15px;margin-bottom:13px}
+    .admin-stat{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat{background:var(--surface2);padding:17px;border-radius:12px;border:1px solid var(--border)}
+    .stat small{color:var(--muted);font-size:11px}
+    .stat h2{color:var(--gold);margin-top:9px}
+    .admin-btn{padding:11px 15px;border-radius:9px;background:linear-gradient(100deg,var(--primary),#268cfa);font-weight:bold;margin:5px 3px 5px 0}
+    .danger{background:#a52e50}
+    .admin-item{padding:13px;background:var(--surface2);border-radius:10px;margin:9px 0;font-size:12px;line-height:1.8}
+    .admin-item strong{color:var(--gold)}
+    .status{color:#ffc857;font-weight:bold}
+    .admin-login{max-width:400px;margin:55px auto}
+    .admin-login h2{text-align:center;color:var(--gold);margin-bottom:20px}
+    .admin-login .admin-btn{width:100%;margin-top:12px}
+    .admin-note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:12px}
+    .admin-section{display:none}
+    .admin-section.active{display:block}
+    .admin-nav{display:flex;gap:7px;overflow-x:auto;margin:15px 0}
+    .admin-nav button{white-space:nowrap;background:var(--surface2);padding:10px;border-radius:9px;font-size:11px}
+    .admin-nav button.active{background:var(--primary)}
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">N</div>
+    <div>
+      <h2>NEXUS STORE</h2>
+      <small>ADMIN CONTROL PANEL</small>
+    </div>
+  </div>
+  <span class="tag">ADMIN</span>
+</header>
+
+<main class="admin-wrap">
+
+  <section id="loginSection" class="admin-login">
+    <div class="admin-card">
+      <h2>🛡️ ADMIN LOGIN</h2>
+      <p style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:20px">
+        Authorized administrator access only
+      </p>
+
+      <label>Admin Username</label>
+      <input id="adminUsername" autocomplete="username" placeholder="Enter admin username">
+
+      <label>Admin Password</label>
+      <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password">
+
+      <button class="admin-btn" onclick="adminLogin()">Secure Login</button>
+
+      <p id="loginMessage" class="admin-note">
+        Admin access requires backend verification.
+      </p>
+    </div>
+  </section>
+
+  <section id="dashboardSection" style="display:none">
+
+    <div class="admin-header">
+      <div>
+        <h2>ADMIN DASHBOARD</h2>
+        <small style="color:var(--muted)">NEXUS STORE Management</small>
+      </div>
+      <button class="admin-btn danger" onclick="adminLogout()">Logout</button>
+    </div>
+
+    <div class="admin-stat">
+      <div class="stat">
+        <small>Total Members</small>
+        <h2 id="totalMembers">0</h2>
+      </div>
+      <div class="stat">
+        <small>Total Orders</small>
+        <h2 id="totalOrders">0</h2>
+      </div>
+      <div class="stat">
+        <small>Pending Orders</small>
+        <h2 id="pendingOrders">0</h2>
+      </div>
+      <div class="stat">
+        <small>Pending Add Money</small>
+        <h2 id="pendingMoney">0</h2>
+      </div>
+    </div>
+
+    <div class="admin-nav">
+      <button class="active" onclick="showAdminTab('orders',this)">📦 Orders</button>
+      <button onclick="showAdminTab('money',this)">💰 Add Money</button>
+      <button onclick="showAdminTab('members',this)">👥 Members</button>
+      <button onclick="showAdminTab('wallets',this)">👛 Wallets</button>
+    </div>
+
+    <section id="ordersTab" class="admin-section active">
+      <div class="admin-card">
+        <h3>📦 Order Management</h3>
+        <div id="ordersList">Backend connection pending.</div>
+      </div>
+    </section>
+
+    <section id="moneyTab" class="admin-section">
+      <div class="admin-card">
+        <h3>💰 Add Money Requests</h3>
+        <div id="moneyList">Backend connection pending.</div>
+      </div>
+    </section>
+
+    <section id="membersTab" class="admin-section">
+      <div class="admin-card">
+        <h3>👥 Member Management</h3>
+        <div id="membersList">Backend connection pending.</div>
+      </div>
+    </section>
+
+    <section id="walletsTab" class="admin-section">
+      <div class="admin-card">
+        <h3>👛 Wallet Management</h3>
+        <div id="walletList">Backend connection pending.</div>
+      </div>
+    </section>
+
+    <div class="admin-card">
+      <h3>⚙️ System Status</h3>
+      <p id="systemStatus" class="admin-note">Checking backend...</p>
+      <button class="admin-btn" onclick="loadDashboard()">Refresh Dashboard</button>
+    </div>
+
+  </section>
+</main>
+
+<script>
+let adminToken = "";
+
+async function adminLogin() {
+  const username = document.getElementById("adminUsername").value.trim();
+  const password = document.getElementById("adminPassword").value;
+  const message = document.getElementById("loginMessage");
+
+  if (!username || !password) {
+    message.textContent = "Username ও Password দিন।";
+    return;
+  }
+
+  message.textContent = "Backend authentication এখনো তৈরি হয়নি।";
+
+  // আসল Admin Login পরবর্তী Backend ধাপে যুক্ত হবে।
+}
+
+function adminLogout() {
+  adminToken = "";
+  document.getElementById("dashboardSection").style.display = "none";
+  document.getElementById("loginSection").style.display = "block";
+  document.getElementById("adminPassword").value = "";
+}
+
+function showAdminTab(tab, button) {
+  document.querySelectorAll(".admin-section").forEach(section => {
+    section.classList.remove("active");
+  });
+
+  document.querySelectorAll(".admin-nav button").forEach(btn => {
+    btn.classList.remove("active");
+  });
+
+  document.getElementById(tab + "Tab").classList.add("active");
+  button.classList.add("active");
+}
+
+async function loadDashboard() {
+  const status = document.getElementById("systemStatus");
+  status.textContent = "Backend API এখনো সংযুক্ত হয়নি।";
+}
+
+async function checkServer() {
+  try {
+    const response = await fetch("/api/health");
+    const data = await response.json();
+    document.getElementById("systemStatus").textContent =
+      "Server: " + data.status + " | " + data.service;
+  } catch (error) {
+    document.getElementById("systemStatus").textContent =
+      "Backend connection failed.";
+  }
+}
+
+checkServer();
+</script>
+
+</body>
+</html>
