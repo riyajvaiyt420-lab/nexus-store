@@ -125,6 +125,17 @@ def create_tables():
                     CHECK (status IN ('pending','approved','rejected')),
                     CHECK (instant_method IS NULL OR instant_method IN ('bkash','nagad','rocket')))""")
                 cur.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ")
+                cur.execute("""CREATE TABLE IF NOT EXISTS custom_games(
+                    id BIGSERIAL PRIMARY KEY,name TEXT UNIQUE NOT NULL,logo TEXT DEFAULT '',
+                    player_label TEXT DEFAULT 'Player ID *',active BOOLEAN DEFAULT TRUE,
+                    created_at TIMESTAMPTZ DEFAULT NOW())""")
+                cur.execute("""CREATE TABLE IF NOT EXISTS custom_packages(
+                    id BIGSERIAL PRIMARY KEY,game_name TEXT NOT NULL,package_name TEXT NOT NULL,
+                    price NUMERIC(12,2) NOT NULL,sort_order INT DEFAULT 0,
+                    UNIQUE(game_name,package_name))""")
+                cur.execute("""CREATE TABLE IF NOT EXISTS notices(
+                    id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
+                    active BOOLEAN DEFAULT TRUE,created_at TIMESTAMPTZ DEFAULT NOW())""")
                 cur.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_unique_instant_transaction
                     ON orders(instant_method, LOWER(BTRIM(transaction_id)))
                     WHERE payment_method='instant' AND transaction_id IS NOT NULL
@@ -564,6 +575,121 @@ def member_add_money_history():
             rows = cur.fetchall()
     return jsonify({"success":True,"requests":[clean_row(r) for r in rows]})
 
+
+def merged_catalog():
+    catalog={g:dict(p) for g,p in PACKAGE_CATALOG.items()}
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT game_name,package_name,price FROM custom_packages ORDER BY sort_order,id")
+                for r in cur.fetchall():
+                    catalog.setdefault(r["game_name"],{})[r["package_name"]]=str(r["price"])
+    except Exception:
+        pass
+    return catalog
+
+@app.get("/api/catalog")
+def public_catalog():
+    games=[]
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT name,logo,player_label FROM custom_games WHERE active ORDER BY id")
+                games=[clean_row(r) for r in cur.fetchall()]
+    except Exception:
+        pass
+    return jsonify({"success":True,"catalog":merged_catalog(),"custom_games":games})
+
+@app.get("/api/notices")
+def public_notices():
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id,title,body,created_at FROM notices WHERE active ORDER BY id DESC LIMIT 20")
+                rows=[clean_row(r) for r in cur.fetchall()]
+    except Exception:
+        rows=[]
+    return jsonify({"success":True,"notices":rows})
+
+@app.get("/api/admin/games")
+@admin_required
+def admin_games():
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM custom_games ORDER BY id")
+            games=[clean_row(r) for r in cur.fetchall()]
+            cur.execute("SELECT * FROM custom_packages ORDER BY game_name,sort_order,id")
+            pkgs=[clean_row(r) for r in cur.fetchall()]
+    return jsonify({"success":True,"base_games":list(PACKAGE_CATALOG.keys()),
+        "custom_games":games,"custom_packages":pkgs,"catalog":merged_catalog()})
+
+@app.post("/api/admin/games")
+@admin_required
+def admin_save_game():
+    data=request_json();name=str(data.get("name","")).strip()
+    logo=str(data.get("logo","")).strip();label=str(data.get("player_label","")).strip() or "Player ID *"
+    packages=data.get("packages") or []
+    if not name or len(name)>80:return jsonify({"error":"Game name dao"}),400
+    if len(logo)>900000:return jsonify({"error":"Logo chobi boro, choto chobi dao"}),400
+    clean=[]
+    for p in packages:
+        pn=str(p.get("name","")).strip()
+        try:price=Decimal(str(p.get("price","")))
+        except Exception:return jsonify({"error":"Package dam thik nai: "+pn}),400
+        if not pn or price<=0:return jsonify({"error":"Package name/dam thik nai"}),400
+        clean.append((pn,price))
+    if not clean:return jsonify({"error":"Kom pokkhe 1ta package dao"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            if name not in PACKAGE_CATALOG:
+                cur.execute("""INSERT INTO custom_games(name,logo,player_label) VALUES(%s,%s,%s)
+                    ON CONFLICT(name) DO UPDATE SET logo=EXCLUDED.logo,
+                    player_label=EXCLUDED.player_label,active=TRUE""",(name,logo,label))
+            cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(name,))
+            for idx,(pn,price) in enumerate(clean):
+                cur.execute("""INSERT INTO custom_packages(game_name,package_name,price,sort_order)
+                    VALUES(%s,%s,%s,%s)""",(name,pn,price,idx))
+    return jsonify({"success":True,"message":"Game save hoyeche"})
+
+@app.post("/api/admin/games/delete")
+@admin_required
+def admin_delete_game():
+    name=str(request_json().get("name","")).strip()
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(name,))
+            cur.execute("DELETE FROM custom_games WHERE name=%s",(name,))
+    return jsonify({"success":True,"message":"Delete hoyeche"})
+
+@app.get("/api/admin/notices")
+@admin_required
+def admin_notices():
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM notices ORDER BY id DESC LIMIT 50")
+            rows=[clean_row(r) for r in cur.fetchall()]
+    return jsonify({"success":True,"notices":rows})
+
+@app.post("/api/admin/notices")
+@admin_required
+def admin_save_notice():
+    data=request_json();title=str(data.get("title","")).strip();body=str(data.get("body","")).strip()
+    if not title:return jsonify({"error":"Notice title dao"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO notices(title,body) VALUES(%s,%s) RETURNING *",(title,body))
+            row=cur.fetchone()
+    return jsonify({"success":True,"notice":clean_row(row)})
+
+@app.post("/api/admin/notices/delete")
+@admin_required
+def admin_delete_notice():
+    nid=request_json().get("id")
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM notices WHERE id=%s",(nid,))
+    return jsonify({"success":True})
+
 # ================= ORDERS =================
 
 def expire_instant_orders(cur):
@@ -579,7 +705,7 @@ def start_instant_order():
     data=request_json();game=str(data.get("game","")).strip()
     package_name=str(data.get("package_name","")).strip()
     player_id=str(data.get("player_id","")).strip()
-    pkgs=PACKAGE_CATALOG.get(game)
+    pkgs=merged_catalog().get(game)
     if not pkgs or package_name not in pkgs:
         return jsonify({"error":"Invalid game or package"}),400
     amount=Decimal(pkgs[package_name])
@@ -610,7 +736,7 @@ def create_order():
     package_name = str(data.get("package_name","")).strip()
     player_id = str(data.get("player_id","")).strip()
     payment_method = str(data.get("payment_method","")).strip().lower()
-    game_packages = PACKAGE_CATALOG.get(game)
+    game_packages = merged_catalog().get(game)
     if not game_packages or package_name not in game_packages:
         return jsonify({"error":"Invalid game or package"}), 400
     amount = Decimal(game_packages[package_name])
