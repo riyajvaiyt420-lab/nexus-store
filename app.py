@@ -140,6 +140,10 @@ def create_tables():
                     game_name TEXT NOT NULL,package_name TEXT NOT NULL,
                     stock_out BOOLEAN DEFAULT FALSE,PRIMARY KEY(game_name,package_name))""")
                 cur.execute("ALTER TABLE notices ADD COLUMN IF NOT EXISTS thumbnail TEXT DEFAULT ''")
+                cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_id BOOLEAN DEFAULT TRUE")
+                cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_password BOOLEAN DEFAULT FALSE")
+                cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_whatsapp BOOLEAN DEFAULT FALSE")
+                cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS packages_edited BOOLEAN DEFAULT FALSE")
                 cur.execute("""CREATE TABLE IF NOT EXISTS notifications(
                     id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
                     created_at TIMESTAMPTZ DEFAULT NOW())""")
@@ -585,16 +589,33 @@ def member_add_money_history():
     return jsonify({"success":True,"requests":[clean_row(r) for r in rows]})
 
 
+def game_settings():
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp,packages_edited,active FROM custom_games ORDER BY id")
+                return [clean_row(r) for r in cur.fetchall()]
+    except Exception:
+        return []
+
 def merged_catalog():
     catalog={g:dict(p) for g,p in PACKAGE_CATALOG.items()}
+    settings={g["name"]:g for g in game_settings()}
     try:
         with database() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT game_name,package_name,price FROM custom_packages ORDER BY sort_order,id")
-                for r in cur.fetchall():
-                    catalog.setdefault(r["game_name"],{})[r["package_name"]]=str(r["price"])
+                rows=cur.fetchall()
+        edited={n for n,g in settings.items() if g.get("packages_edited")}
+        for n in edited:
+            catalog[n]={}
+        for r in rows:
+            catalog.setdefault(r["game_name"],{})[r["package_name"]]=str(r["price"])
     except Exception:
         pass
+    for n,g in settings.items():
+        if not g.get("active",True):
+            catalog.pop(n,None)
     return catalog
 
 @app.get("/api/catalog")
@@ -603,11 +624,12 @@ def public_catalog():
     try:
         with database() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT name,logo,player_label FROM custom_games WHERE active ORDER BY id")
+                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp FROM custom_games WHERE active ORDER BY id")
                 games=[clean_row(r) for r in cur.fetchall()]
     except Exception:
         pass
-    return jsonify({"success":True,"catalog":merged_catalog(),"custom_games":games,"stock_out":stock_out_list()})
+    hidden=[g["name"] for g in game_settings() if not g.get("active",True)]
+    return jsonify({"success":True,"catalog":merged_catalog(),"custom_games":games,"hidden_games":hidden,"stock_out":stock_out_list()})
 
 
 def stock_out_list():
@@ -695,16 +717,29 @@ def admin_games():
             games=[clean_row(r) for r in cur.fetchall()]
             cur.execute("SELECT * FROM custom_packages ORDER BY game_name,sort_order,id")
             pkgs=[clean_row(r) for r in cur.fetchall()]
+    catalog=merged_catalog(); settings={g["name"]:g for g in games}
+    names=list(catalog.keys())+[n for n in PACKAGE_CATALOG if n not in catalog]
+    all_games=[]
+    for n in names:
+        g=settings.get(n,{})
+        pkgs=catalog.get(n) or PACKAGE_CATALOG.get(n,{})
+        all_games.append({"name":n,"logo":g.get("logo",""),"player_label":g.get("player_label","Player ID *"),
+            "need_id":g.get("need_id",True),"need_password":g.get("need_password",False),
+            "need_whatsapp":g.get("need_whatsapp",False),"active":g.get("active",True),
+            "packages":[{"name":k,"price":v} for k,v in pkgs.items()]})
     return jsonify({"success":True,"base_games":list(PACKAGE_CATALOG.keys()),
-        "custom_games":games,"custom_packages":pkgs,"catalog":merged_catalog(),"stock_out":stock_out_list()})
+        "custom_games":games,"custom_packages":pkgs,"catalog":catalog,"all_games":all_games,"stock_out":stock_out_list()})
 
 @app.post("/api/admin/games")
 @admin_required
 def admin_save_game():
     data=request_json();name=str(data.get("name","")).strip()
+    old_name=str(data.get("old_name","")).strip()
     logo=str(data.get("logo","")).strip();label=str(data.get("player_label","")).strip() or "Player ID *"
+    need_id=bool(data.get("need_id",True));need_password=bool(data.get("need_password",False));need_whatsapp=bool(data.get("need_whatsapp",False))
     packages=data.get("packages") or []
     if not name or len(name)>80:return jsonify({"error":"Game name dao"}),400
+    if not (need_id or need_password or need_whatsapp):return jsonify({"error":"Kom pokkhe 1ta ghor on koro"}),400
     if len(logo)>900000:return jsonify({"error":"Logo chobi boro, choto chobi dao"}),400
     clean=[]
     for p in packages:
@@ -716,10 +751,22 @@ def admin_save_game():
     if not clean:return jsonify({"error":"Kom pokkhe 1ta package dao"}),400
     with database() as conn:
         with conn.cursor() as cur:
-            if name not in PACKAGE_CATALOG:
-                cur.execute("""INSERT INTO custom_games(name,logo,player_label) VALUES(%s,%s,%s)
-                    ON CONFLICT(name) DO UPDATE SET logo=EXCLUDED.logo,
-                    player_label=EXCLUDED.player_label,active=TRUE""",(name,logo,label))
+            if not logo:
+                cur.execute("SELECT logo FROM custom_games WHERE name IN (%s,%s) AND logo<>'' ORDER BY (name=%s) DESC LIMIT 1",(name,old_name,name))
+                r=cur.fetchone();logo=r["logo"] if r else ""
+            if old_name and old_name!=name:
+                cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(old_name,))
+                cur.execute("DELETE FROM package_stock WHERE game_name=%s",(old_name,))
+                if old_name in PACKAGE_CATALOG:
+                    cur.execute("""INSERT INTO custom_games(name,active) VALUES(%s,FALSE)
+                        ON CONFLICT(name) DO UPDATE SET active=FALSE""",(old_name,))
+                else:
+                    cur.execute("DELETE FROM custom_games WHERE name=%s",(old_name,))
+            cur.execute("""INSERT INTO custom_games(name,logo,player_label,need_id,need_password,need_whatsapp,packages_edited,active)
+                VALUES(%s,%s,%s,%s,%s,%s,TRUE,TRUE)
+                ON CONFLICT(name) DO UPDATE SET logo=EXCLUDED.logo,player_label=EXCLUDED.player_label,
+                need_id=EXCLUDED.need_id,need_password=EXCLUDED.need_password,need_whatsapp=EXCLUDED.need_whatsapp,
+                packages_edited=TRUE,active=TRUE""",(name,logo,label,need_id,need_password,need_whatsapp))
             cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(name,))
             for idx,(pn,price) in enumerate(clean):
                 cur.execute("""INSERT INTO custom_packages(game_name,package_name,price,sort_order)
@@ -737,7 +784,12 @@ def admin_delete_game():
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(name,))
-            cur.execute("DELETE FROM custom_games WHERE name=%s",(name,))
+            cur.execute("DELETE FROM package_stock WHERE game_name=%s",(name,))
+            if name in PACKAGE_CATALOG:
+                cur.execute("""INSERT INTO custom_games(name,active,packages_edited) VALUES(%s,FALSE,FALSE)
+                    ON CONFLICT(name) DO UPDATE SET active=FALSE""",(name,))
+            else:
+                cur.execute("DELETE FROM custom_games WHERE name=%s",(name,))
     return jsonify({"success":True,"message":"Delete hoyeche"})
 
 @app.get("/api/admin/notices")
@@ -780,6 +832,15 @@ def expire_instant_orders(cur):
         WHERE payment_method='instant' AND status='pending'
         AND transaction_id IS NULL AND expires_at IS NOT NULL AND expires_at<NOW()""")
 
+def player_details_ok(game,player_id):
+    g=next((x for x in game_settings() if x["name"]==game),None)
+    if not g:
+        return game in ("CapCut Premium","WhatsApp Premium") or bool(player_id)
+    if g.get("need_password") and "Password:" not in player_id:return False
+    if g.get("need_whatsapp") and "WhatsApp:" not in player_id:return False
+    if g.get("need_id") and not player_id.strip():return False
+    return bool(player_id.strip())
+
 @app.post("/api/orders/instant/start")
 @member_required
 def start_instant_order():
@@ -794,8 +855,8 @@ def start_instant_order():
     amount=Decimal(pkgs[package_name])
     if amount<Decimal("200"):
         return jsonify({"error":"২০০ টাকার কম প্যাকেজে Instant Payment হবে না। আগে Add Money করুন।","add_money":True}),400
-    if game not in ("CapCut Premium","WhatsApp Premium") and not player_id:
-        return jsonify({"error":"Player ID is required"}),400
+    if not player_details_ok(game,player_id):
+        return jsonify({"error":"ID / Password / WhatsApp, sob ghor puron koro"}),400
     with database() as conn:
         with conn.cursor() as cur:
             expire_instant_orders(cur)
@@ -823,9 +884,9 @@ def create_order():
     if not game_packages or package_name not in game_packages:
         return jsonify({"error":"Invalid game or package"}), 400
     amount = Decimal(game_packages[package_name])
-    if game not in ("CapCut Premium","WhatsApp Premium") and not player_id:
-        return jsonify({"error":"Player ID is required"}), 400
-    if len(player_id) > 120:
+    if not player_details_ok(game,player_id):
+        return jsonify({"error":"ID / Password / WhatsApp, sob ghor puron koro"}), 400
+    if len(player_id) > 300:
         return jsonify({"error":"Player ID is too long"}), 400
     instant_method = transaction_id = None
     if payment_method == "instant":
