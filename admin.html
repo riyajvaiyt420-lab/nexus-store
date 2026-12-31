@@ -10,7 +10,34 @@ button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:poin
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
 .stat{padding:16px;border-radius:16px;border:1px solid #26365e;background:linear-gradient(150deg,#12203f,#0b1226)}
 .stat small{color:#93a7cf}.stat b{display:block;font-size:26px;margin-top:6px}
-.tabs{display:flex;gap:8px;overflow:auto;margin:16px 0 4px}.tabs button{background:#13203f;white-space:nowrap}.tabs button.on{background:linear-gradient(90deg,#7b2ff7,#1e9bf0)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.tabs button{padding:20px 10px;font-size:17px;font-weight:800;border-radius:18px;color:#fff;border:2px solid transparent;animation:neonHue 6s linear infinite}
+.tabs button:nth-child(1){background:linear-gradient(135deg,#2196f3,#00e5ff);box-shadow:0 0 18px #2196f3}
+.tabs button:nth-child(2){background:linear-gradient(135deg,#00c853,#64dd17);box-shadow:0 0 18px #00c853}
+.tabs button:nth-child(3){background:linear-gradient(135deg,#ff9100,#ff3d00);box-shadow:0 0 18px #ff9100}
+.tabs button:nth-child(4){background:linear-gradient(135deg,#7c4dff,#d500f9);box-shadow:0 0 18px #7c4dff}
+.tabs button:nth-child(5){background:linear-gradient(135deg,#ff2e88,#ff1744);box-shadow:0 0 18px #ff2e88}
+.tabs button:nth-child(6){background:linear-gradient(135deg,#00b0ff,#2979ff);box-shadow:0 0 18px #00b0ff}
+.tabs button:nth-child(7){background:linear-gradient(135deg,#ffea00,#ff9100);color:#222;box-shadow:0 0 18px #ffea00;grid-column:1/-1}
+.tabs button:nth-child(8){background:linear-gradient(135deg,#00e5ff,#d500f9);box-shadow:0 0 18px #d500f9;grid-column:1/-1}
+.tabs button.on{outline:3px solid #fff;transform:scale(1.03)}
+@keyframes neonHue{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
+.card{border:2px solid #7c4dff;box-shadow:0 0 18px rgba(213,0,249,.55)}
+.pc-row{display:flex;align-items:center;gap:8px;padding:12px;margin-top:10px;border:1px solid #2c4070;border-radius:14px;background:#0d1529}
+.pc-row.out{opacity:.6;border-color:#e53935}
+.pc-row .nm{flex:1}.pc-row input[type=number]{width:76px;padding:10px;text-align:center}
+.pc-btn{width:40px;height:40px;border-radius:50%;font-size:20px;padding:0}
+.pc-minus{background:#e53935}.pc-plus{background:#00c853}
+.switch{position:relative;width:52px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#37474f;border-radius:30px;transition:.25s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.25s}
+.switch input:checked+.slider{background:#e53935;box-shadow:0 0 14px #e53935}
+.switch input:checked+.slider:before{transform:translateX(24px)}
+.game-chips{display:flex;gap:8px;overflow:auto;padding:6px 0}
+.game-chips button{white-space:nowrap;background:#13203f;border:2px solid #7c4dff}
+.game-chips button.on{background:linear-gradient(90deg,#ff2e88,#7c4dff);box-shadow:0 0 16px #ff2e88}
+#nThumbPreview{width:100%;border-radius:14px;display:none;margin:8px 0}
 .item{padding:14px;margin-top:10px;border:1px solid #26365e;border-radius:16px;background:#0d1529;line-height:1.65}
 .badge{float:right;padding:3px 10px;border-radius:20px;background:#13203f;font-size:12px;text-transform:capitalize}
 .row{display:flex;gap:8px;margin-top:10px}.ok{background:linear-gradient(90deg,#00a152,#00c853);flex:1}.no{background:linear-gradient(90deg,#c62828,#ef5350);flex:1}
@@ -57,6 +84,7 @@ input:focus,select:focus{outline:2px solid #7b2ff7}
 <button data-t="settings" onclick="tab('settings',this)">Payment Settings</button>
 <button data-t="games" onclick="tab('games',this)">Games</button>
 <button data-t="notices" onclick="tab('notices',this)">Notice Board</button>
+<button data-t="control" onclick="tab('control',this)">Package Control</button>
 <button class="ghost" onclick="loadAll()">Refresh</button></div>
 
 <div id="orders"><select id="oStatus" onchange="loadOrders()"><option>pending</option><option>approved</option><option>rejected</option><option>all</option></select><div id="orderList"></div></div>
@@ -79,10 +107,18 @@ input:focus,select:focus{outline:2px solid #7b2ff7}
 <div id="gameList"></div></div>
 <div id="notices" class="hidden card"><h3>Notice Board</h3>
 <label>Notice Title</label><input id="nTitle" placeholder="Jemon: Eid Offer">
+<label>Notice Thumbnail Chobi</label><input id="nThumbFile" type="file" accept="image/*">
+<img id="nThumbPreview">
 <label>Notice Lekha</label>
 <textarea id="nBody" rows="4" style="width:100%;padding:13px;margin:7px 0;border:1px solid #2c4070;border-radius:12px;background:#0a1122;color:#fff;font-size:16px"></textarea>
 <button style="width:100%" onclick="saveNotice()">Notice Dao</button>
 <div id="noticeList"></div></div>
+
+<div id="control" class="hidden card"><h3>Package Control</h3>
+<p style="color:#93a7cf">Game bachai kore dam komao-barao, stock out korte switch on koro, tarpor Save koro.</p>
+<div class="game-chips" id="pcGames"></div>
+<div id="pcList"></div>
+<button style="width:100%;margin-top:14px;background:linear-gradient(90deg,#00b0ff,#d500f9)" onclick="saveControl()">Save Price and Stock</button></div>
 </div></div><div id="msg"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -93,7 +129,7 @@ if(!r.ok)throw new Error(d.error||'Failed');return d}
 async function login(){try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:$('user').value,password:$('pass').value})});
 $('login').classList.add('hidden');$('panel').classList.remove('hidden');loadAll()}catch(e){msg(e.message)}}
 async function logout(){await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});location.reload()}
-function tab(name,btn){['orders','money','members','settings','games','notices'].forEach(x=>$(x).classList.toggle('hidden',x!==name));
+function tab(name,btn){['orders','money','members','settings','games','notices','control'].forEach(x=>$(x).classList.toggle('hidden',x!==name));
 document.querySelectorAll('.tabs button[data-t]').forEach(b=>b.classList.toggle('on',b===btn))}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function loadStats(){const d=await api('/api/admin/dashboard');
@@ -148,12 +184,38 @@ async function saveGame(){try{
 async function deleteGame(name){if(!confirm(name+' delete korba?'))return;
  try{await api('/api/admin/games/delete',{method:'POST',body:JSON.stringify({name})});msg('Delete hoyeche');loadGamesAdmin()}catch(e){msg(e.message)}}
 async function loadNoticesAdmin(){try{const d=await api('/api/admin/notices');
- $('noticeList').innerHTML=(d.notices||[]).map(n=>`<div class="item"><b>${esc(n.title)}</b><br>${esc(n.body)}<div class="row"><button class="no" onclick="deleteNotice(${n.id})">Delete</button></div></div>`).join('')||'<div class="item">Notice nai</div>';
+ $('noticeList').innerHTML=(d.notices||[]).map(n=>`<div class="item">${n.thumbnail?`<img src="${n.thumbnail}" style="width:100%;border-radius:12px">`:''}<b>${esc(n.title)}</b><br>${esc(n.body)}<div class="row"><button class="no" onclick="deleteNotice(${n.id})">Delete</button></div></div>`).join('')||'<div class="item">Notice nai</div>';
 }catch(e){}}
-async function saveNotice(){try{await api('/api/admin/notices',{method:'POST',body:JSON.stringify({title:$('nTitle').value,body:$('nBody').value})});
- $('nTitle').value='';$('nBody').value='';msg('Notice geche');loadNoticesAdmin()}catch(e){msg(e.message)}}
+async function saveNotice(){try{await api('/api/admin/notices',{method:'POST',body:JSON.stringify({title:$('nTitle').value,body:$('nBody').value,thumbnail:nThumbData})});
+ $('nTitle').value='';$('nBody').value='';nThumbData='';$('nThumbPreview').style.display='none';msg('Notice geche');loadNoticesAdmin()}catch(e){msg(e.message)}}
 async function deleteNotice(id){try{await api('/api/admin/notices/delete',{method:'POST',body:JSON.stringify({id})});loadNoticesAdmin()}catch(e){msg(e.message)}}
+
+let nThumbData='';
+$('nThumbFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+ const r=new FileReader();r.onload=()=>{nThumbData=r.result;const im=$('nThumbPreview');im.src=nThumbData;im.style.display='block';msg('Thumbnail ready')};r.readAsDataURL(f)});
+let pcCatalog={},pcStock=[],pcGame='';
+async function loadControl(){try{const d=await api('/api/admin/games');
+ pcCatalog=d.catalog||{};pcStock=d.stock_out||[];
+ const games=Object.keys(pcCatalog);if(!pcGame||!pcCatalog[pcGame])pcGame=games[0]||'';
+ $('pcGames').innerHTML=games.map(g=>`<button class="${g===pcGame?'on':''}" onclick="pcGame='${esc(g)}';loadControl()">${esc(g)}</button>`).join('');
+ const pkgs=Object.entries(pcCatalog[pcGame]||{});
+ $('pcList').innerHTML=pkgs.map(([n,p],i)=>{const out=pcStock.includes(pcGame+'|'+n);return `
+ <div class="pc-row ${out?'out':''}" data-i="${i}">
+  <div class="nm"><b>${esc(pcGame)}</b><br>${esc(n)} ${out?'<span style="color:#ff5252;font-weight:800">STOCK OUT</span>':''}</div>
+  <button class="pc-btn pc-minus" onclick="pcStep(${i},-1)">−</button>
+  <input type="number" id="pcPrice${i}" value="${Number(p)}">
+  <button class="pc-btn pc-plus" onclick="pcStep(${i},1)">+</button>
+  <label class="switch"><input type="checkbox" id="pcOut${i}" ${out?'checked':''}><span class="slider"></span></label>
+ </div>`}).join('')||'<div class="item">Package nai</div>';
+}catch(e){msg(e.message)}}
+function pcStep(i,d){const el=$('pcPrice'+i);el.value=Math.max(1,(Number(el.value)||0)+d)}
+async function saveControl(){try{
+ const items=Object.keys(pcCatalog[pcGame]||{}).map((n,i)=>({
+  name:n,price:$('pcPrice'+i).value,stock_out:$('pcOut'+i).checked}));
+ const d=await api('/api/admin/package-control',{method:'POST',body:JSON.stringify({game:pcGame,items})});
+ msg(d.message||'Save hoyeche');loadControl();
+}catch(e){msg(e.message)}}
 function loadAll(){loadStats().then(()=>{$('login').classList.add('hidden');$('panel').classList.remove('hidden')}).catch(()=>{});
-loadOrders().catch(()=>{});loadMoney().catch(()=>{});loadMembers().catch(()=>{});loadSettings().catch(()=>{});loadGamesAdmin();loadNoticesAdmin()}
+loadOrders().catch(()=>{});loadMoney().catch(()=>{});loadMembers().catch(()=>{});loadSettings().catch(()=>{});loadGamesAdmin();loadNoticesAdmin();loadControl()}
 loadAll();
 </script></body></html>

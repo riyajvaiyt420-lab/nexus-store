@@ -136,6 +136,10 @@ def create_tables():
                 cur.execute("""CREATE TABLE IF NOT EXISTS notices(
                     id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
                     active BOOLEAN DEFAULT TRUE,created_at TIMESTAMPTZ DEFAULT NOW())""")
+                cur.execute("""CREATE TABLE IF NOT EXISTS package_stock(
+                    game_name TEXT NOT NULL,package_name TEXT NOT NULL,
+                    stock_out BOOLEAN DEFAULT FALSE,PRIMARY KEY(game_name,package_name))""")
+                cur.execute("ALTER TABLE notices ADD COLUMN IF NOT EXISTS thumbnail TEXT DEFAULT ''")
                 cur.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_unique_instant_transaction
                     ON orders(instant_method, LOWER(BTRIM(transaction_id)))
                     WHERE payment_method='instant' AND transaction_id IS NOT NULL
@@ -598,14 +602,44 @@ def public_catalog():
                 games=[clean_row(r) for r in cur.fetchall()]
     except Exception:
         pass
-    return jsonify({"success":True,"catalog":merged_catalog(),"custom_games":games})
+    return jsonify({"success":True,"catalog":merged_catalog(),"custom_games":games,"stock_out":stock_out_list()})
+
+
+def stock_out_list():
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT game_name,package_name FROM package_stock WHERE stock_out")
+                return [r["game_name"]+"|"+r["package_name"] for r in cur.fetchall()]
+    except Exception:
+        return []
+
+@app.post("/api/admin/package-control")
+@admin_required
+def admin_package_control():
+    data=request_json();game=str(data.get("game","")).strip();items=data.get("items") or []
+    if not game or not items:return jsonify({"error":"Game/package nai"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            for idx,it in enumerate(items):
+                pn=str(it.get("name","")).strip()
+                try:price=Decimal(str(it.get("price","")))
+                except Exception:return jsonify({"error":"Dam thik nai: "+pn}),400
+                if not pn or price<=0:return jsonify({"error":"Package/dam thik nai"}),400
+                cur.execute("""INSERT INTO custom_packages(game_name,package_name,price,sort_order)
+                    VALUES(%s,%s,%s,%s) ON CONFLICT(game_name,package_name)
+                    DO UPDATE SET price=EXCLUDED.price""",(game,pn,price,idx))
+                cur.execute("""INSERT INTO package_stock(game_name,package_name,stock_out)
+                    VALUES(%s,%s,%s) ON CONFLICT(game_name,package_name)
+                    DO UPDATE SET stock_out=EXCLUDED.stock_out""",(game,pn,bool(it.get("stock_out"))))
+    return jsonify({"success":True,"message":"Price ar stock save hoyeche"})
 
 @app.get("/api/notices")
 def public_notices():
     try:
         with database() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT id,title,body,created_at FROM notices WHERE active ORDER BY id DESC LIMIT 20")
+                cur.execute("SELECT id,title,body,thumbnail,created_at FROM notices WHERE active ORDER BY id DESC LIMIT 20")
                 rows=[clean_row(r) for r in cur.fetchall()]
     except Exception:
         rows=[]
@@ -621,7 +655,7 @@ def admin_games():
             cur.execute("SELECT * FROM custom_packages ORDER BY game_name,sort_order,id")
             pkgs=[clean_row(r) for r in cur.fetchall()]
     return jsonify({"success":True,"base_games":list(PACKAGE_CATALOG.keys()),
-        "custom_games":games,"custom_packages":pkgs,"catalog":merged_catalog()})
+        "custom_games":games,"custom_packages":pkgs,"catalog":merged_catalog(),"stock_out":stock_out_list()})
 
 @app.post("/api/admin/games")
 @admin_required
@@ -674,10 +708,12 @@ def admin_notices():
 @admin_required
 def admin_save_notice():
     data=request_json();title=str(data.get("title","")).strip();body=str(data.get("body","")).strip()
+    thumb=str(data.get("thumbnail","")).strip()
+    if len(thumb)>900000:return jsonify({"error":"Thumbnail chobi boro, choto chobi dao"}),400
     if not title:return jsonify({"error":"Notice title dao"}),400
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("INSERT INTO notices(title,body) VALUES(%s,%s) RETURNING *",(title,body))
+            cur.execute("INSERT INTO notices(title,body,thumbnail) VALUES(%s,%s,%s) RETURNING *",(title,body,thumb))
             row=cur.fetchone()
     return jsonify({"success":True,"notice":clean_row(row)})
 
@@ -708,6 +744,8 @@ def start_instant_order():
     pkgs=merged_catalog().get(game)
     if not pkgs or package_name not in pkgs:
         return jsonify({"error":"Invalid game or package"}),400
+    if game+"|"+package_name in stock_out_list():
+        return jsonify({"error":"Ei package stock out"}),400
     amount=Decimal(pkgs[package_name])
     if amount<Decimal("200"):
         return jsonify({"error":"২০০ টাকার কম প্যাকেজে Instant Payment হবে না। আগে Add Money করুন।","add_money":True}),400
