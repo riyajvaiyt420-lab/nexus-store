@@ -296,7 +296,6 @@ def free_fire_player():
 # ================= MEMBER AUTH =================
 @app.post("/api/register")
 def register():
-    return jsonify({"error":"নতুন আইডি শুধু Gmail দিয়ে খোলা যাবে"}), 403
     data = request_json()
     name = str(data.get("name","")).strip()
     username = str(data.get("username","")).strip().lower()
@@ -338,8 +337,8 @@ def login():
         return jsonify({"error":"Username and password required"}), 400
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, member_id, password_hash, status FROM members WHERE username=%s OR LOWER(email)=%s",
-                        (username, username))
+            cur.execute("SELECT id, member_id, password_hash, status FROM members WHERE username=%s",
+                        (username,))
             member = cur.fetchone()
     if not member or not check_password_hash(member["password_hash"], password):
         return jsonify({"error":"Invalid username or password"}), 401
@@ -376,48 +375,58 @@ def public_config():
 
 @app.post("/api/auth/google")
 def google_login():
-    client_id=os.environ.get("GOOGLE_CLIENT_ID","").strip()
-    if not client_id:
-        return jsonify({"error":"Google login is not set up yet"}),503
-    credential=str(request_json().get("credential","")).strip()
-    if not credential:
-        return jsonify({"error":"Google credential required"}),400
-    url="https://oauth2.googleapis.com/tokeninfo?id_token="+urllib.parse.quote(credential)
     try:
-        with urllib.request.urlopen(url,timeout=10) as r:
-            info=json.loads(r.read().decode())
-    except Exception:
-        return jsonify({"error":"Invalid Google login"}),401
-    if info.get("aud")!=client_id or str(info.get("email_verified"))!="true":
-        return jsonify({"error":"Invalid Google login"}),401
-    email=info.get("email","").lower();sub=info.get("sub","")
-    name=info.get("name") or email.split("@")[0];photo=info.get("picture","")
-    with database() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id,member_id,status FROM members WHERE google_sub=%s OR email=%s",(sub,email))
-            member=cur.fetchone()
-            if not member:
-                base="".join(c for c in email.split("@")[0] if c.isalnum() or c=="_")[:24] or "member"
-                username=base;n=1
-                while True:
-                    cur.execute("SELECT id FROM members WHERE username=%s OR LOWER(email)=%s",(username,))
-                    if not cur.fetchone():break
-                    n+=1;username=base+str(n)
-                cur.execute("""INSERT INTO members(name,username,password_hash,email,google_sub,photo)
-                    VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",
-                    (name,username,generate_password_hash(secrets.token_urlsafe(32)),email,sub,photo))
-                mid=cur.fetchone()["id"];public=f"NXS-{10000+mid}"
-                cur.execute("UPDATE members SET member_id=%s WHERE id=%s",(public,mid))
-                cur.execute("INSERT INTO wallets(member_id,balance) VALUES(%s,0)",(mid,))
-                member={"id":mid,"member_id":public,"status":"active"}
-            else:
-                cur.execute("UPDATE members SET email=%s,google_sub=%s,photo=COALESCE(NULLIF(photo,''),%s) WHERE id=%s",
-                    (email,sub,photo,member["id"]))
-    if member["status"]!="active":
-        return jsonify({"error":"Your account is banned"}),403
-    token=create_session("member_sessions",member["id"])
-    resp=make_response(jsonify({"success":True,"message":"Login successful","member_id":member["member_id"]}))
-    return set_cookie(resp,MEMBER_COOKIE,token,365*24*60*60)
+        client_id=os.environ.get("GOOGLE_CLIENT_ID","").strip()
+        if not client_id:
+            return jsonify({"error":"Google login is not set up yet"}),503
+        credential=str(request_json().get("credential","")).strip()
+        if not credential:
+            return jsonify({"error":"Google credential required"}),400
+        url="https://oauth2.googleapis.com/tokeninfo?id_token="+urllib.parse.quote(credential)
+        try:
+            with urllib.request.urlopen(url,timeout=10) as r:
+                info=json.loads(r.read().decode())
+        except Exception:
+            return jsonify({"error":"Invalid Google login"}),401
+        if info.get("aud")!=client_id or str(info.get("email_verified"))!="true":
+            return jsonify({"error":"Invalid Google login"}),401
+        email=(info.get("email") or "").lower();sub=info.get("sub") or ""
+        name=info.get("name") or email.split("@")[0];photo=info.get("picture") or ""
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS email TEXT")
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS google_sub TEXT")
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS photo TEXT")
+                cur.execute("SELECT id,member_id,status FROM members WHERE (google_sub IS NOT NULL AND google_sub=%s) OR LOWER(email)=%s ORDER BY id LIMIT 1",(sub,email))
+                member=cur.fetchone()
+                if not member:
+                    base="".join(c for c in email.split("@")[0] if c.isalnum() or c=="_")[:24] or "member"
+                    username=base;n=1
+                    while True:
+                        cur.execute("SELECT id FROM members WHERE LOWER(username)=LOWER(%s)",(username,))
+                        if not cur.fetchone():break
+                        n+=1;username=base+str(n)
+                    cur.execute("""INSERT INTO members(name,username,password_hash,email,google_sub,photo)
+                        VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (name,username,generate_password_hash(secrets.token_urlsafe(32)),email,sub,photo))
+                    mid=cur.fetchone()["id"];public=f"NXS-{10000+mid}"
+                    cur.execute("SELECT id FROM members WHERE member_id=%s AND id<>%s",(public,mid))
+                    if cur.fetchone():public=f"NXS-{10000+mid}-{mid}"
+                    cur.execute("UPDATE members SET member_id=%s WHERE id=%s",(public,mid))
+                    cur.execute("INSERT INTO wallets(member_id,balance) VALUES(%s,0) ON CONFLICT (member_id) DO NOTHING",(mid,))
+                    member={"id":mid,"member_id":public,"status":"active"}
+                else:
+                    cur.execute("UPDATE members SET email=%s,google_sub=%s,photo=COALESCE(NULLIF(photo,''),%s) WHERE id=%s",
+                        (email,sub,photo,member["id"]))
+                    cur.execute("INSERT INTO wallets(member_id,balance) VALUES(%s,0) ON CONFLICT (member_id) DO NOTHING",(member["id"],))
+        if member["status"]!="active":
+            return jsonify({"error":"Your account is banned"}),403
+        token=create_session("member_sessions",member["id"])
+        resp=make_response(jsonify({"success":True,"message":"Login successful","member_id":member["member_id"]}))
+        return set_cookie(resp,MEMBER_COOKIE,token,365*24*60*60)
+    except Exception as e:
+        app.logger.exception("Google login failed")
+        return jsonify({"error":"Google login error: "+str(e)[:180]}),500
 
 @app.post("/api/me/photo")
 @member_required
@@ -429,40 +438,6 @@ def save_photo():
         with conn.cursor() as cur:
             cur.execute("UPDATE members SET photo=%s WHERE id=%s",(photo,g.member["id"]))
     return jsonify({"success":True,"message":"Photo updated","photo":photo})
-
-
-@app.get("/api/leaderboard")
-def leaderboard():
-    with database() as conn:
-        with conn.cursor() as cur:
-            cur.execute("""SELECT m.name, m.username, m.photo, SUM(o.amount) AS total
-                FROM orders o JOIN members m ON m.id=o.member_id
-                WHERE o.status='approved' AND o.created_at >= NOW() - INTERVAL '24 hours'
-                GROUP BY m.id, m.name, m.username, m.photo
-                ORDER BY total DESC, MAX(o.created_at) ASC LIMIT 10""")
-            rows=cur.fetchall()
-    return jsonify({"success":True,"window":"24h","leaderboard":[
-        {"rank":i+1,"name":r["name"],"username":r["username"],"photo":r["photo"] or "",
-         "total":float(r["total"])} for i,r in enumerate(rows)]})
-
-@app.post("/api/me/profile")
-@member_required
-def update_profile():
-    data=request_json()
-    name=str(data.get("name","")).strip()
-    username=str(data.get("username","")).strip().lower().lstrip("@")
-    if not name or len(name)>100:
-        return jsonify({"error":"নাম ঠিকমতো দাও"}),400
-    if not (3<=len(username)<=30) or not username.replace("_","").isalnum():
-        return jsonify({"error":"Username 3-30 অক্ষর হবে, শুধু letter, number আর _"}),400
-    try:
-        with database() as conn:
-            with conn.cursor() as cur:
-                cur.execute("UPDATE members SET name=%s, username=%s WHERE id=%s",
-                            (name,username,g.member["id"]))
-    except Exception:
-        return jsonify({"error":"এই Username অন্য কেউ নিয়েছে, অন্য একটা দাও"}),409
-    return jsonify({"success":True,"message":"নাম আর Username বদলে গেছে","name":name,"username":username})
 
 # ================= PAYMENT METHODS =================
 @app.get("/api/payment-methods")
@@ -924,20 +899,6 @@ def not_found(error):
 def server_error(error):
     app.logger.exception("Internal server error")
     return jsonify({"error":"Internal server error"}), 500
-
-
-@app.get("/robots.txt")
-def robots_txt():
-    return ("User-agent: *\nAllow: /\nSitemap: https://nexus-store-qahx.onrender.com/sitemap.xml\n",
-            200, {"Content-Type": "text/plain"})
-
-@app.get("/sitemap.xml")
-def sitemap_xml():
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
-           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-           '<url><loc>https://nexus-store-qahx.onrender.com/</loc>'
-           '<changefreq>daily</changefreq><priority>1.0</priority></url></urlset>')
-    return xml, 200, {"Content-Type": "application/xml"}
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
