@@ -338,8 +338,8 @@ def login():
         return jsonify({"error":"Username and password required"}), 400
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, member_id, password_hash, status FROM members WHERE username=%s",
-                        (username,))
+            cur.execute("SELECT id, member_id, password_hash, status FROM members WHERE username=%s OR LOWER(email)=%s",
+                        (username, username))
             member = cur.fetchone()
     if not member or not check_password_hash(member["password_hash"], password):
         return jsonify({"error":"Invalid username or password"}), 401
@@ -400,7 +400,7 @@ def google_login():
                 base="".join(c for c in email.split("@")[0] if c.isalnum() or c=="_")[:24] or "member"
                 username=base;n=1
                 while True:
-                    cur.execute("SELECT id FROM members WHERE username=%s",(username,))
+                    cur.execute("SELECT id FROM members WHERE username=%s OR LOWER(email)=%s",(username,))
                     if not cur.fetchone():break
                     n+=1;username=base+str(n)
                 cur.execute("""INSERT INTO members(name,username,password_hash,email,google_sub,photo)
