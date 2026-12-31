@@ -111,7 +111,13 @@ input:focus,select:focus{outline:2px solid #7b2ff7}
 <label>bKash Number</label><input id="bkash" inputmode="numeric">
 <label>Nagad Number</label><input id="nagad" inputmode="numeric">
 <label>Rocket Number</label><input id="rocket" inputmode="numeric">
-<button style="width:100%" onclick="saveSettings()">Save Numbers</button></div>
+<button style="width:100%" onclick="saveSettings()">Save Numbers</button>
+<h3 style="margin-top:22px">Social Button Link</h3>
+<label>YouTube Link</label><input id="sYoutube" placeholder="https://youtube.com/@...">
+<label>Facebook Link</label><input id="sFacebook" placeholder="https://facebook.com/...">
+<label>TikTok Link</label><input id="sTiktok" placeholder="https://tiktok.com/@...">
+<label>Telegram Link</label><input id="sTelegram" placeholder="https://t.me/...">
+<button style="width:100%" onclick="saveSocial()">Save Social Links</button></div>
 
 <div id="games" class="hidden card"><h3>Game / Package</h3>
 <p style="color:#93a7cf">Notun game er naam, logo chobi, package likhe Save koro. Purono game er dam bodlate game er naam likhe package gula notun dam diye Save koro.</p>
@@ -184,12 +190,18 @@ $('memberList').innerHTML=d.members.map(m=>`<div class="item"><span class="badge
 ?`<button class="ok" onclick="memberAct('${esc(m.member_id)}','unban')">Unban</button>`
 :`<button class="no" onclick="memberAct('${esc(m.member_id)}','ban')">Ban</button>`}</div></div>`).join('')||'<div class="item">No members.</div>'}
 async function memberAct(id,what){try{const d=await api(`/api/admin/members/${id}/${what}`,{method:'POST',body:'{}'});msg(d.message);loadAll()}catch(e){msg(e.message)}}
-async function loadSettings(){const d=await api('/api/admin/payment-settings');
+async function loadSettings(){try{const s=await api('/api/admin/social-links');
+ $('sYoutube').value=s.links.youtube||'';$('sFacebook').value=s.links.facebook||'';
+ $('sTiktok').value=s.links.tiktok||'';$('sTelegram').value=s.links.telegram||'';}catch(e){}
+ const d=await api('/api/admin/payment-settings');
 ['bkash','nagad','rocket'].forEach(m=>$(m).value=d.methods[m]||'')}
 async function saveSettings(){try{const d=await api('/api/admin/payment-settings',{method:'POST',
 body:JSON.stringify({methods:{bkash:$('bkash').value,nagad:$('nagad').value,rocket:$('rocket').value}})});
 msg(d.message)}catch(e){msg(e.message)}}
 
+async function saveSocial(){try{const d=await api('/api/admin/social-links',{method:'POST',
+ body:JSON.stringify({links:{youtube:$('sYoutube').value,facebook:$('sFacebook').value,tiktok:$('sTiktok').value,telegram:$('sTelegram').value}})});
+ msg(d.message)}catch(e){msg(e.message)}}
 let gLogoData='';
 $('gLogoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
  const r=new FileReader();r.onload=()=>{gLogoData=r.result;msg('Logo ready')};r.readAsDataURL(f)});

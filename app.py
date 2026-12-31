@@ -145,6 +145,7 @@ def create_tables():
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_whatsapp BOOLEAN DEFAULT FALSE")
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS packages_edited BOOLEAN DEFAULT FALSE")
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_video BOOLEAN DEFAULT FALSE")
+                cur.execute("CREATE TABLE IF NOT EXISTS social_links(name TEXT PRIMARY KEY,url TEXT DEFAULT '')")
                 cur.execute("""CREATE TABLE IF NOT EXISTS notifications(
                     id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
                     created_at TIMESTAMPTZ DEFAULT NOW())""")
@@ -497,6 +498,36 @@ def get_payment_methods():
         methods.append({"method":method,"name":method.capitalize(),
                         "number":number,"available":bool(number)})
     return jsonify({"success":True,"methods":methods})
+
+@app.get("/api/social-links")
+def public_social_links():
+    links={"youtube":"https://www.youtube.com/@NexusStoreOfficial","facebook":"","tiktok":"","telegram":""}
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT name,url FROM social_links")
+                for r in cur.fetchall():
+                    if r["name"] in links and r["url"]:links[r["name"]]=r["url"]
+    except Exception:pass
+    return jsonify({"success":True,"links":links})
+
+@app.get("/api/admin/social-links")
+@admin_required
+def admin_social_links():
+    return public_social_links()
+
+@app.post("/api/admin/social-links")
+@admin_required
+def admin_save_social_links():
+    links=request_json().get("links") or {}
+    with database() as conn:
+        with conn.cursor() as cur:
+            for name in ("youtube","facebook","tiktok","telegram"):
+                url=str(links.get(name,"")).strip()[:300]
+                if url and not url.startswith(("http://","https://")):url="https://"+url
+                cur.execute("""INSERT INTO social_links(name,url) VALUES(%s,%s)
+                    ON CONFLICT(name) DO UPDATE SET url=EXCLUDED.url""",(name,url))
+    return jsonify({"success":True,"message":"Social link save hoyeche"})
 
 @app.get("/api/admin/payment-settings")
 @admin_required
