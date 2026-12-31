@@ -144,6 +144,7 @@ def create_tables():
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_password BOOLEAN DEFAULT FALSE")
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_whatsapp BOOLEAN DEFAULT FALSE")
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS packages_edited BOOLEAN DEFAULT FALSE")
+                cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_video BOOLEAN DEFAULT FALSE")
                 cur.execute("""CREATE TABLE IF NOT EXISTS notifications(
                     id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
                     created_at TIMESTAMPTZ DEFAULT NOW())""")
@@ -593,7 +594,7 @@ def game_settings():
     try:
         with database() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp,packages_edited,active FROM custom_games ORDER BY id")
+                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp,need_video,packages_edited,active FROM custom_games ORDER BY id")
                 return [clean_row(r) for r in cur.fetchall()]
     except Exception:
         return []
@@ -624,7 +625,7 @@ def public_catalog():
     try:
         with database() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp FROM custom_games WHERE active ORDER BY id")
+                cur.execute("SELECT name,logo,player_label,need_id,need_password,need_whatsapp,need_video FROM custom_games WHERE active ORDER BY id")
                 games=[clean_row(r) for r in cur.fetchall()]
     except Exception:
         pass
@@ -725,7 +726,7 @@ def admin_games():
         pkgs=catalog.get(n) or PACKAGE_CATALOG.get(n,{})
         all_games.append({"name":n,"logo":g.get("logo",""),"player_label":g.get("player_label","Player ID *"),
             "need_id":g.get("need_id",True),"need_password":g.get("need_password",False),
-            "need_whatsapp":g.get("need_whatsapp",False),"active":g.get("active",True),
+            "need_whatsapp":g.get("need_whatsapp",False),"need_video":g.get("need_video",False),"active":g.get("active",True),
             "packages":[{"name":k,"price":v} for k,v in pkgs.items()]})
     return jsonify({"success":True,"base_games":list(PACKAGE_CATALOG.keys()),
         "custom_games":games,"custom_packages":pkgs,"catalog":catalog,"all_games":all_games,"stock_out":stock_out_list()})
@@ -736,10 +737,10 @@ def admin_save_game():
     data=request_json();name=str(data.get("name","")).strip()
     old_name=str(data.get("old_name","")).strip()
     logo=str(data.get("logo","")).strip();label=str(data.get("player_label","")).strip() or "Player ID *"
-    need_id=bool(data.get("need_id",True));need_password=bool(data.get("need_password",False));need_whatsapp=bool(data.get("need_whatsapp",False))
+    need_id=bool(data.get("need_id",True));need_password=bool(data.get("need_password",False));need_whatsapp=bool(data.get("need_whatsapp",False));need_video=bool(data.get("need_video",False))
     packages=data.get("packages") or []
     if not name or len(name)>80:return jsonify({"error":"Game name dao"}),400
-    if not (need_id or need_password or need_whatsapp):return jsonify({"error":"Kom pokkhe 1ta ghor on koro"}),400
+    if not (need_id or need_password or need_whatsapp or need_video):return jsonify({"error":"Kom pokkhe 1ta ghor on koro"}),400
     if len(logo)>900000:return jsonify({"error":"Logo chobi boro, choto chobi dao"}),400
     clean=[]
     for p in packages:
@@ -762,11 +763,11 @@ def admin_save_game():
                         ON CONFLICT(name) DO UPDATE SET active=FALSE""",(old_name,))
                 else:
                     cur.execute("DELETE FROM custom_games WHERE name=%s",(old_name,))
-            cur.execute("""INSERT INTO custom_games(name,logo,player_label,need_id,need_password,need_whatsapp,packages_edited,active)
-                VALUES(%s,%s,%s,%s,%s,%s,TRUE,TRUE)
+            cur.execute("""INSERT INTO custom_games(name,logo,player_label,need_id,need_password,need_whatsapp,need_video,packages_edited,active)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,TRUE,TRUE)
                 ON CONFLICT(name) DO UPDATE SET logo=EXCLUDED.logo,player_label=EXCLUDED.player_label,
-                need_id=EXCLUDED.need_id,need_password=EXCLUDED.need_password,need_whatsapp=EXCLUDED.need_whatsapp,
-                packages_edited=TRUE,active=TRUE""",(name,logo,label,need_id,need_password,need_whatsapp))
+                need_id=EXCLUDED.need_id,need_password=EXCLUDED.need_password,need_whatsapp=EXCLUDED.need_whatsapp,need_video=EXCLUDED.need_video,
+                packages_edited=TRUE,active=TRUE""",(name,logo,label,need_id,need_password,need_whatsapp,need_video))
             cur.execute("DELETE FROM custom_packages WHERE game_name=%s",(name,))
             for idx,(pn,price) in enumerate(clean):
                 cur.execute("""INSERT INTO custom_packages(game_name,package_name,price,sort_order)
@@ -838,6 +839,7 @@ def player_details_ok(game,player_id):
         return game in ("CapCut Premium","WhatsApp Premium") or bool(player_id)
     if g.get("need_password") and "Password:" not in player_id:return False
     if g.get("need_whatsapp") and "WhatsApp:" not in player_id:return False
+    if g.get("need_video") and "Video Link:" not in player_id:return False
     if g.get("need_id") and not player_id.strip():return False
     return bool(player_id.strip())
 

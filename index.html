@@ -434,8 +434,9 @@ box-shadow:0 2px 8px #0008!important;animation:none!important}
 <h3 id="checkoutPackage">Selected Package</h3><h2 id="checkoutPrice">৳0</h2>
 <label id="playerLabel">Player UID *</label>
 <input id="playerInput" placeholder="Enter Player UID">
-<div id="passwordBox" style="display:none"><label>Password *</label><input id="passwordInput" type="text" placeholder="Enter Password" autocomplete="off"></div>
-<div id="whatsappBox" style="display:none"><label>WhatsApp Number *</label><input id="whatsappInput" type="tel" placeholder="01XXXXXXXXX" autocomplete="off"></div>
+<div id="passwordBox" style="display:none"><label>পাসওয়ার্ড দিন *</label><input id="passwordInput" type="text" placeholder="Enter Password" autocomplete="off"></div>
+<div id="whatsappBox" style="display:none"><label>ওয়াটসাপ নাম্বার দিন *</label><input id="whatsappInput" type="tel" placeholder="01XXXXXXXXX" autocomplete="off"></div>
+<div id="videoBox" style="display:none"><label>ভিডিও লিংক *</label><input id="videoInput" type="url" placeholder="Video link dao" autocomplete="off"></div>
 <button class="check-player-btn" onclick="checkPlayer()"><span class="logo-ic" style="background:linear-gradient(135deg,#00e676,#00b0ff)"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.4 12.4l4.6 4.6 1.5-1.5-4.6-4.6A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg></span> Check Player ID</button>
 <p id="playerMessage"></p>
 <div class="pay-step"><div class="pay-step-num">3</div><div><h3>Select Payment</h3><p>Choose how you want to pay</p></div></div>
@@ -703,14 +704,15 @@ function openCheckout(item){
  selectedPackage=item;
  $("checkoutPackage").textContent=item[0];$("checkoutPrice").textContent=formatMoney(item[1]);
  const labels={"Free Fire":"Player UID *","PUBG Mobile":"Character ID *","Blood Strike":"Player ID *","NEW STATE Mobile":"Character ID *","ScarFall 2.0":"Player ID *","Farlight 84":"Player ID *","Ludo King":"Player ID *","CapCut Premium":"Gmail *","WhatsApp Premium":"WhatsApp Number *"};
- const needs=(window.gameNeeds||{})[selectedGame]||{id:true,password:false,whatsapp:false};
+ const needs=(window.gameNeeds||{})[selectedGame]||{id:true,password:false,whatsapp:false,video:false};
  const idLabel=(window.customLabels||{})[selectedGame]||labels[selectedGame]||"Player ID *";
  $("playerLabel").textContent=idLabel;$("playerInput").placeholder=idLabel;
  $("playerLabel").style.display=needs.id?"":"none";$("playerInput").style.display=needs.id?"":"none";
  document.querySelector(".check-player-btn").style.display=(needs.id&&selectedGame==="Free Fire")?"":"none";
  $("passwordBox").style.display=needs.password?"block":"none";
  $("whatsappBox").style.display=needs.whatsapp?"block":"none";
- $("playerInput").value="";$("passwordInput").value="";$("whatsappInput").value="";$("playerMessage").textContent="";$("orderTransactionId").value="";
+ $("videoBox").style.display=needs.video?"block":"none";
+ $("playerInput").value="";$("passwordInput").value="";$("whatsappInput").value="";$("videoInput").value="";$("playerMessage").textContent="";$("orderTransactionId").value="";
  selectedOrderMethod="";selectedOrderPaymentNumber="";orderPaymentAvailable=false;
  updateOrderMethodButtons();showPage("checkout");
 }
@@ -807,15 +809,16 @@ async function placeOrder(){
  if(orderBusy)return;
  if(!currentMember){notify("Please login first.");showPage("login");return;}
  if(!selectedPackage||!selectedGame)return notify("Please select a package first.");
- const needs=(window.gameNeeds||{})[selectedGame]||{id:true,password:false,whatsapp:false};
- const idVal=$("playerInput").value.trim(),passVal=$("passwordInput").value.trim(),waVal=$("whatsappInput").value.trim();
- if(needs.id&&!idVal)return notify("ID ghor ta puron koro.");
- if(needs.password&&!passVal)return notify("Password ghor ta puron koro.");
- if(needs.whatsapp&&!waVal)return notify("WhatsApp Number ghor ta puron koro.");
+ const needs=(window.gameNeeds||{})[selectedGame]||{id:true,password:false,whatsapp:false,video:false};
+ const idVal=$("playerInput").value.trim(),passVal=$("passwordInput").value.trim(),waVal=$("whatsappInput").value.trim(),videoVal=$("videoInput").value.trim();
+ if(needs.id&&!idVal)return notify("নাম্বার অথবা জিমেল দিন।");
+ if(needs.password&&!passVal)return notify("পাসওয়ার্ড দিন।");
+ if(needs.whatsapp&&!waVal)return notify("ওয়াটসাপ নাম্বার দিন।");
+ if(needs.video&&!videoVal)return notify("ভিডিও লিংক দিন।");
  let player=idVal;
- if(needs.password||needs.whatsapp){
+ if(needs.password||needs.whatsapp||needs.video){
   const idName=($("playerLabel").textContent||"ID").replace("*","").trim();
-  player=[needs.id?idName+": "+idVal:"",needs.password?"Password: "+passVal:"",needs.whatsapp?"WhatsApp: "+waVal:""].filter(Boolean).join("\n");
+  player=[needs.id?idName+": "+idVal:"",needs.password?"Password: "+passVal:"",needs.whatsapp?"WhatsApp: "+waVal:"",needs.video?"Video Link: "+videoVal:""].filter(Boolean).join("\n");
  }
  const paymentElement=document.querySelector('input[name="payment"]:checked');
  if(!paymentElement)return notify("Please select a payment method.");
@@ -1085,7 +1088,7 @@ async function loadCatalogAndNotices(){
   });
   (d.custom_games||[]).forEach(g=>{
    window.customLabels[g.name]=g.player_label||"Player ID *";
-    window.gameNeeds[g.name]={id:g.need_id!==false,password:!!g.need_password,whatsapp:!!g.need_whatsapp};
+    window.gameNeeds[g.name]={id:g.need_id!==false,password:!!g.need_password,whatsapp:!!g.need_whatsapp,video:!!g.need_video};
     const existing=document.querySelectorAll('[data-game-name="'+CSS.escape(g.name)+'"]');
     if(existing.length){existing.forEach(b=>{if(g.logo){const im=b.querySelector("img");if(im)im.src=g.logo;}});return;}
    if(document.querySelector('[data-custom-game="'+CSS.escape(g.name)+'"]'))return;

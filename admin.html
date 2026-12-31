@@ -117,11 +117,12 @@ input:focus,select:focus{outline:2px solid #7b2ff7}
 <p style="color:#93a7cf">Notun game er naam, logo chobi, package likhe Save koro. Purono game er dam bodlate game er naam likhe package gula notun dam diye Save koro.</p>
 <label>Game Name</label><input id="gName" placeholder="Jemon: Free Fire / Notun Game">
 <label>Logo Chobi</label><input id="gLogoFile" type="file" accept="image/*">
-<label>ID Ghorer Naam (Player Label)</label><input id="gLabel" placeholder="Player ID *" value="Player ID *">
+<label>ID Ghorer Naam (Player Label)</label><input id="gLabel" placeholder="নাম্বার অথবা জিমেল দিন *" value="নাম্বার অথবা জিমেল দিন *">
 <label>Member er kache ki ki lagbe?</label>
-<div class="need-row"><b>🪪 ID Lagbe</b><input type="checkbox" id="gNeedId" checked></div>
-<div class="need-row"><b>🔒 Password Lagbe</b><input type="checkbox" id="gNeedPassword"></div>
-<div class="need-row"><b>💬 WhatsApp Number Lagbe</b><input type="checkbox" id="gNeedWhatsapp"></div>
+<div class="need-row"><b>📱 নাম্বার অথবা জিমেল দিন</b><input type="checkbox" id="gNeedId" checked></div>
+<div class="need-row"><b>🔒 পাসওয়ার্ড দিন</b><input type="checkbox" id="gNeedPassword"></div>
+<div class="need-row"><b>💬 ওয়াটসাপ নাম্বার দিন</b><input type="checkbox" id="gNeedWhatsapp"></div>
+<div class="need-row"><b>🎬 ভিডিও লিংক</b><input type="checkbox" id="gNeedVideo"></div>
 <label>Package (proti line e: Package Name | Dam)</label>
 <textarea id="gPackages" rows="6" style="width:100%;padding:13px;margin:7px 0;border:1px solid #2c4070;border-radius:12px;background:#0a1122;color:#fff;font-size:16px" placeholder="100 Diamond | 70&#10;200 Diamond | 140"></textarea>
 <div class="row"><button id="gSaveBtn" style="flex:2" onclick="saveGame()">Save Game</button>
@@ -195,23 +196,23 @@ $('gLogoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)ret
 let allGamesAdmin=[],editingGame='';
 async function loadGamesAdmin(){try{const d=await api('/api/admin/games');
  allGamesAdmin=d.all_games||[];
- $('gameList').innerHTML=allGamesAdmin.map((g,i)=>`<div class="item">${g.logo?`<img src="${g.logo}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;vertical-align:middle;margin-right:8px">`:''}<b>${esc(g.name)}</b>${g.active===false?' <span style="color:#ff5252">(Delete kora)</span>':''}<br><small style="color:#93a7cf">${(g.packages||[]).length} Package • ${[g.need_id?'ID':'',g.need_password?'Password':'',g.need_whatsapp?'WhatsApp':''].filter(Boolean).join(' • ')}</small><div class="row"><button class="edit-btn" onclick="editGame(${i})">✏️ Edit</button><button class="no" onclick="deleteGame(${i})">Delete</button></div></div>`).join('')||'<div class="item">Game nai</div>';
+ $('gameList').innerHTML=allGamesAdmin.map((g,i)=>`<div class="item">${g.logo?`<img src="${g.logo}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;vertical-align:middle;margin-right:8px">`:''}<b>${esc(g.name)}</b>${g.active===false?' <span style="color:#ff5252">(Delete kora)</span>':''}<br><small style="color:#93a7cf">${(g.packages||[]).length} Package • ${[g.need_id?'ID':'',g.need_password?'Password':'',g.need_whatsapp?'WhatsApp':'',g.need_video?'Video Link':''].filter(Boolean).join(' • ')}</small><div class="row"><button class="edit-btn" onclick="editGame(${i})">✏️ Edit</button><button class="no" onclick="deleteGame(${i})">Delete</button></div></div>`).join('')||'<div class="item">Game nai</div>';
 }catch(e){}}
 function editGame(i){const g=allGamesAdmin[i];if(!g)return;editingGame=g.name;
  $('gName').value=g.name;$('gLabel').value=g.player_label||'Player ID *';gLogoData='';
- $('gNeedId').checked=g.need_id!==false;$('gNeedPassword').checked=!!g.need_password;$('gNeedWhatsapp').checked=!!g.need_whatsapp;
+ $('gNeedId').checked=g.need_id!==false;$('gNeedPassword').checked=!!g.need_password;$('gNeedWhatsapp').checked=!!g.need_whatsapp;$('gNeedVideo').checked=!!g.need_video;
  $('gPackages').value=(g.packages||[]).map(p=>p.name+' | '+Number(p.price)).join('\n');
  $('gSaveBtn').textContent='Update Game';$('gCancelBtn').classList.remove('hidden');
  $('games').scrollIntoView({behavior:'smooth'});msg(g.name+' edit kortecho');}
-function cancelEdit(){editingGame='';$('gName').value='';$('gPackages').value='';$('gLabel').value='Player ID *';gLogoData='';
- $('gNeedId').checked=true;$('gNeedPassword').checked=false;$('gNeedWhatsapp').checked=false;
+function cancelEdit(){editingGame='';$('gName').value='';$('gPackages').value='';$('gLabel').value='নাম্বার অথবা জিমেল দিন *';gLogoData='';
+ $('gNeedId').checked=true;$('gNeedPassword').checked=false;$('gNeedWhatsapp').checked=false;$('gNeedVideo').checked=false;
  $('gSaveBtn').textContent='Save Game';$('gCancelBtn').classList.add('hidden');}
 async function saveGame(){try{
  const packages=$('gPackages').value.split('\n').map(x=>x.trim()).filter(Boolean).map(line=>{
   const p=line.split('|');return{name:(p[0]||'').trim(),price:(p[1]||'').trim()}});
  const d=await api('/api/admin/games',{method:'POST',body:JSON.stringify({
   name:$('gName').value,old_name:editingGame,logo:gLogoData,player_label:$('gLabel').value,
-  need_id:$('gNeedId').checked,need_password:$('gNeedPassword').checked,need_whatsapp:$('gNeedWhatsapp').checked,packages})});
+  need_id:$('gNeedId').checked,need_password:$('gNeedPassword').checked,need_whatsapp:$('gNeedWhatsapp').checked,need_video:$('gNeedVideo').checked,packages})});
  msg(d.message||'Save hoyeche');cancelEdit();loadGamesAdmin();loadControl();
 }catch(e){msg(e.message)}}
 async function deleteGame(i){const name=(allGamesAdmin[i]||{}).name||'';if(!name||!confirm(name+' delete korba?'))return;
