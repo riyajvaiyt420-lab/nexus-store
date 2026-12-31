@@ -429,6 +429,40 @@ def save_photo():
             cur.execute("UPDATE members SET photo=%s WHERE id=%s",(photo,g.member["id"]))
     return jsonify({"success":True,"message":"Photo updated","photo":photo})
 
+
+@app.get("/api/leaderboard")
+def leaderboard():
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT m.name, m.username, m.photo, SUM(o.amount) AS total
+                FROM orders o JOIN members m ON m.id=o.member_id
+                WHERE o.status='approved' AND o.created_at >= NOW() - INTERVAL '24 hours'
+                GROUP BY m.id, m.name, m.username, m.photo
+                ORDER BY total DESC, MAX(o.created_at) ASC LIMIT 10""")
+            rows=cur.fetchall()
+    return jsonify({"success":True,"window":"24h","leaderboard":[
+        {"rank":i+1,"name":r["name"],"username":r["username"],"photo":r["photo"] or "",
+         "total":float(r["total"])} for i,r in enumerate(rows)]})
+
+@app.post("/api/me/profile")
+@member_required
+def update_profile():
+    data=request_json()
+    name=str(data.get("name","")).strip()
+    username=str(data.get("username","")).strip().lower().lstrip("@")
+    if not name or len(name)>100:
+        return jsonify({"error":"নাম ঠিকমতো দাও"}),400
+    if not (3<=len(username)<=30) or not username.replace("_","").isalnum():
+        return jsonify({"error":"Username 3-30 অক্ষর হবে, শুধু letter, number আর _"}),400
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE members SET name=%s, username=%s WHERE id=%s",
+                            (name,username,g.member["id"]))
+    except Exception:
+        return jsonify({"error":"এই Username অন্য কেউ নিয়েছে, অন্য একটা দাও"}),409
+    return jsonify({"success":True,"message":"নাম আর Username বদলে গেছে","name":name,"username":username})
+
 # ================= PAYMENT METHODS =================
 @app.get("/api/payment-methods")
 def get_payment_methods():
