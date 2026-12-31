@@ -428,6 +428,29 @@ def google_login():
         app.logger.exception("Google login failed")
         return jsonify({"error":"Google login error: "+str(e)[:180]}),500
 
+
+@app.get("/api/leaderboard")
+def leaderboard():
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS photo TEXT")
+                cur.execute("""SELECT m.name,m.username,COALESCE(m.photo,'') AS photo,
+                    SUM(o.amount) AS total
+                    FROM orders o JOIN members m ON m.id=o.member_id
+                    WHERE o.status='approved' AND o.created_at >= NOW() - INTERVAL '24 hours'
+                    GROUP BY m.id,m.name,m.username,m.photo
+                    ORDER BY total DESC LIMIT 10""")
+                rows=cur.fetchall()
+        out=[]
+        for i,r in enumerate(rows,1):
+            out.append({"rank":i,"name":r["name"],"username":r["username"],
+                        "photo":r["photo"] or "","total":float(r["total"] or 0)})
+        return jsonify({"success":True,"leaderboard":out})
+    except Exception as e:
+        app.logger.exception("Leaderboard failed")
+        return jsonify({"error":"Leaderboard error: "+str(e)[:180]}),500
+
 @app.post("/api/me/photo")
 @member_required
 def save_photo():
