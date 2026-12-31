@@ -124,6 +124,7 @@ def create_tables():
                     CHECK (payment_method IN ('wallet','instant')),
                     CHECK (status IN ('pending','approved','rejected')),
                     CHECK (instant_method IS NULL OR instant_method IN ('bkash','nagad','rocket')))""")
+                cur.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ")
                 cur.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_unique_instant_transaction
                     ON orders(instant_method, LOWER(BTRIM(transaction_id)))
                     WHERE payment_method='instant' AND transaction_id IS NOT NULL
@@ -564,6 +565,43 @@ def member_add_money_history():
     return jsonify({"success":True,"requests":[clean_row(r) for r in rows]})
 
 # ================= ORDERS =================
+
+def expire_instant_orders(cur):
+    cur.execute("""UPDATE orders SET status='rejected',
+        rejection_reason='সময় শেষ (১৫ মিনিটের ভিতরে পেমেন্ট হয়নি)',
+        reviewed_by='auto', reviewed_at=NOW()
+        WHERE payment_method='instant' AND status='pending'
+        AND transaction_id IS NULL AND expires_at IS NOT NULL AND expires_at<NOW()""")
+
+@app.post("/api/orders/instant/start")
+@member_required
+def start_instant_order():
+    data=request_json();game=str(data.get("game","")).strip()
+    package_name=str(data.get("package_name","")).strip()
+    player_id=str(data.get("player_id","")).strip()
+    pkgs=PACKAGE_CATALOG.get(game)
+    if not pkgs or package_name not in pkgs:
+        return jsonify({"error":"Invalid game or package"}),400
+    amount=Decimal(pkgs[package_name])
+    if amount<Decimal("200"):
+        return jsonify({"error":"২০০ টাকার কম প্যাকেজে Instant Payment হবে না। আগে Add Money করুন।","add_money":True}),400
+    if game not in ("CapCut Premium","WhatsApp Premium") and not player_id:
+        return jsonify({"error":"Player ID is required"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            expire_instant_orders(cur)
+            cur.execute("""SELECT * FROM orders WHERE member_id=%s AND game=%s
+                AND package_name=%s AND player_id=%s AND payment_method='instant'
+                AND status='pending' AND transaction_id IS NULL AND expires_at>NOW()
+                ORDER BY id DESC LIMIT 1""",(g.member["id"],game,package_name,player_id))
+            order=cur.fetchone()
+            if not order:
+                cur.execute("""INSERT INTO orders(member_id,game,package_name,player_id,amount,
+                    payment_method,expires_at) VALUES(%s,%s,%s,%s,%s,'instant',NOW()+INTERVAL '15 minutes')
+                    RETURNING *""",(g.member["id"],game,package_name,player_id,amount))
+                order=cur.fetchone()
+    return jsonify({"success":True,"order":clean_row(order)})
+
 @app.post("/api/orders")
 @member_required
 def create_order():
@@ -582,6 +620,8 @@ def create_order():
         return jsonify({"error":"Player ID is too long"}), 400
     instant_method = transaction_id = None
     if payment_method == "instant":
+        if amount < Decimal("200"):
+            return jsonify({"error":"২০০ টাকার কম প্যাকেজে Instant Payment হবে না। আগে Add Money করুন।","add_money":True}), 400
         instant_method = str(data.get("instant_method","")).strip().lower()
         transaction_id = str(data.get("transaction_id","")).strip()
         if instant_method not in PAYMENT_METHODS:
@@ -620,13 +660,18 @@ def create_order():
                         (g.member["id"], amount, new_balance, order["id"],
                          f"Order #{order['id']} - {game} / {package_name}"))
                 else:
-                    cur.execute("""INSERT INTO orders
-                        (member_id, game, package_name, player_id, amount,
-                         payment_method, instant_method, transaction_id)
-                        VALUES (%s,%s,%s,%s,%s,'instant',%s,%s) RETURNING *""",
-                        (g.member["id"], game, package_name, player_id, amount,
-                         instant_method, transaction_id))
-                    order = cur.fetchone()
+                    expire_instant_orders(cur)
+                    try: order_id=int(data.get("order_id") or 0)
+                    except (TypeError,ValueError): order_id=0
+                    cur.execute("""UPDATE orders SET instant_method=%s, transaction_id=%s
+                        WHERE id=%s AND member_id=%s AND game=%s AND package_name=%s
+                        AND player_id=%s AND amount=%s AND payment_method='instant'
+                        AND status='pending' AND transaction_id IS NULL AND expires_at>NOW()
+                        RETURNING *""",(instant_method,transaction_id,order_id,g.member["id"],
+                        game,package_name,player_id,amount))
+                    order=cur.fetchone()
+                    if not order:
+                        return jsonify({"error":"সময় শেষ হয়ে গেছে, অর্ডার Auto Reject হয়েছে। নতুন করে অর্ডার করুন।"}),400
         return jsonify({"success":True,"message":"Order submitted successfully",
             "order":clean_row(order),
             "new_balance":float(new_balance) if new_balance is not None else None}), 201
@@ -641,9 +686,10 @@ def create_order():
 def member_orders():
     with database() as conn:
         with conn.cursor() as cur:
+            expire_instant_orders(cur)
             cur.execute("""SELECT id, game, package_name, player_id, amount,
                 payment_method, instant_method, transaction_id, status,
-                reviewed_by, reviewed_at, rejection_reason, created_at
+                reviewed_by, reviewed_at, rejection_reason, created_at, expires_at
                 FROM orders WHERE member_id=%s ORDER BY id DESC LIMIT 200""",
                 (g.member["id"],))
             rows = cur.fetchall()
@@ -702,9 +748,10 @@ def admin_orders():
         return jsonify({"error":"Invalid status filter"}), 400
     with database() as conn:
         with conn.cursor() as cur:
+            expire_instant_orders(cur)
             cur.execute("""SELECT o.*, m.member_id AS public_member_id, m.name, m.username
                 FROM orders o JOIN members m ON m.id=o.member_id
-                WHERE (%s='all' OR o.status=%s)
+                WHERE (%s='all' OR o.status=%s) AND NOT (o.status='pending' AND o.transaction_id IS NULL)
                 ORDER BY CASE WHEN o.status='pending' THEN 0 ELSE 1 END, o.id DESC
                 LIMIT 500""", (status, status))
             rows = cur.fetchall()
