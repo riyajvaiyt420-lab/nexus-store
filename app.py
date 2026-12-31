@@ -1,4 +1,8 @@
 import os, hashlib, secrets, hmac, threading
+import json
+import urllib.request
+import urllib.parse
+import urllib.error
 from functools import wraps
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
@@ -59,6 +63,9 @@ def create_tables():
                     password_hash TEXT NOT NULL,
                     status TEXT NOT NULL DEFAULT 'active',
                     created_at TIMESTAMPTZ DEFAULT NOW())""")
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS email TEXT")
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS google_sub TEXT")
+                cur.execute("ALTER TABLE members ADD COLUMN IF NOT EXISTS photo TEXT")
                 cur.execute("""CREATE TABLE IF NOT EXISTS wallets (
                     member_id BIGINT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
                     balance NUMERIC(12,2) NOT NULL DEFAULT 0)""")
@@ -143,7 +150,7 @@ def get_member():
         return None
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("""SELECT m.id, m.member_id, m.name, m.username, m.status
+            cur.execute("""SELECT m.id, m.member_id, m.name, m.username, m.status, m.email, m.photo
                 FROM member_sessions s JOIN members m ON m.id=s.member_id
                 WHERE s.token_hash=%s AND s.expires_at > NOW()""", (hash_token(token),))
             member = cur.fetchone()
@@ -246,6 +253,46 @@ def health():
         return jsonify({"status":"online","service":"NEXUS STORE","database":"error",
                         "message":"Database connection failed"}), 503
 
+# ================= FREE FIRE UID CHECK =================
+@app.get("/api/free-fire/player")
+def free_fire_player():
+    uid = request.args.get("uid", "").strip()
+    if not uid.isdigit() or not 5 <= len(uid) <= 15:
+        return jsonify({"success": False,
+                        "error": "সঠিক Free Fire UID দিন (৫-১৫ ডিজিট)।"}), 400
+    api_key = os.environ.get("FREE_FIRE_API_KEY", "").strip()
+    if not api_key:
+        return jsonify({"success": False,
+                        "error": "Free Fire API Key সেট করা নেই।"}), 503
+    url = "https://api.gameskinbo.com/ff-info/get?" + urllib.parse.urlencode({
+        "uid": uid, "region": "BD"})
+    req = urllib.request.Request(url, headers={
+        "x-api-key": api_key, "User-Agent": "NexusStore/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        account_info = data.get("AccountInfo") or {}
+        nickname = str(account_info.get("AccountName") or "").strip()
+        if not nickname:
+            return jsonify({"success": False,
+                            "error": "এই UID-এর প্লেয়ার পাওয়া যায়নি।"}), 404
+        return jsonify({"success": True, "uid": uid, "nickname": nickname,
+                        "region": account_info.get("AccountRegion", "BD")})
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            message = "এই UID-এর প্লেয়ার পাওয়া যায়নি।"
+        elif e.code in (401, 403):
+            message = "API Key ভুল অথবা API Access নেই।"
+        elif e.code == 429:
+            message = "API Request Limit শেষ হয়েছে। পরে চেষ্টা করুন।"
+        else:
+            message = "Free Fire সার্ভার থেকে তথ্য পাওয়া যায়নি।"
+        return jsonify({"success": False, "error": message}), 502
+    except Exception:
+        app.logger.exception("Free Fire UID check failed")
+        return jsonify({"success": False,
+                        "error": "সার্ভারের সাথে সংযোগ করা যায়নি।"}), 502
+
 # ================= MEMBER AUTH =================
 @app.post("/api/register")
 def register():
@@ -320,6 +367,67 @@ def member_profile():
             wallet = cur.fetchone()
     return jsonify({"success":True,"member":g.member,
                     "balance":float(wallet["balance"]) if wallet else 0})
+
+
+@app.get("/api/config")
+def public_config():
+    return jsonify({"success":True,"google_client_id":os.environ.get("GOOGLE_CLIENT_ID","")})
+
+@app.post("/api/auth/google")
+def google_login():
+    client_id=os.environ.get("GOOGLE_CLIENT_ID","").strip()
+    if not client_id:
+        return jsonify({"error":"Google login is not set up yet"}),503
+    credential=str(request_json().get("credential","")).strip()
+    if not credential:
+        return jsonify({"error":"Google credential required"}),400
+    url="https://oauth2.googleapis.com/tokeninfo?id_token="+urllib.parse.quote(credential)
+    try:
+        with urllib.request.urlopen(url,timeout=10) as r:
+            info=json.loads(r.read().decode())
+    except Exception:
+        return jsonify({"error":"Invalid Google login"}),401
+    if info.get("aud")!=client_id or str(info.get("email_verified"))!="true":
+        return jsonify({"error":"Invalid Google login"}),401
+    email=info.get("email","").lower();sub=info.get("sub","")
+    name=info.get("name") or email.split("@")[0];photo=info.get("picture","")
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id,member_id,status FROM members WHERE google_sub=%s OR email=%s",(sub,email))
+            member=cur.fetchone()
+            if not member:
+                base="".join(c for c in email.split("@")[0] if c.isalnum() or c=="_")[:24] or "member"
+                username=base;n=1
+                while True:
+                    cur.execute("SELECT id FROM members WHERE username=%s",(username,))
+                    if not cur.fetchone():break
+                    n+=1;username=base+str(n)
+                cur.execute("""INSERT INTO members(name,username,password_hash,email,google_sub,photo)
+                    VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",
+                    (name,username,generate_password_hash(secrets.token_urlsafe(32)),email,sub,photo))
+                mid=cur.fetchone()["id"];public=f"NXS-{10000+mid}"
+                cur.execute("UPDATE members SET member_id=%s WHERE id=%s",(public,mid))
+                cur.execute("INSERT INTO wallets(member_id,balance) VALUES(%s,0)",(mid,))
+                member={"id":mid,"member_id":public,"status":"active"}
+            else:
+                cur.execute("UPDATE members SET email=%s,google_sub=%s,photo=COALESCE(NULLIF(photo,''),%s) WHERE id=%s",
+                    (email,sub,photo,member["id"]))
+    if member["status"]!="active":
+        return jsonify({"error":"Your account is banned"}),403
+    token=create_session("member_sessions",member["id"])
+    resp=make_response(jsonify({"success":True,"message":"Login successful","member_id":member["member_id"]}))
+    return set_cookie(resp,MEMBER_COOKIE,token,365*24*60*60)
+
+@app.post("/api/me/photo")
+@member_required
+def save_photo():
+    photo=str(request_json().get("photo","")).strip()
+    if not photo.startswith("data:image/") or len(photo)>400000:
+        return jsonify({"error":"Invalid photo"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE members SET photo=%s WHERE id=%s",(photo,g.member["id"]))
+    return jsonify({"success":True,"message":"Photo updated","photo":photo})
 
 # ================= PAYMENT METHODS =================
 @app.get("/api/payment-methods")
