@@ -140,6 +140,11 @@ def create_tables():
                     game_name TEXT NOT NULL,package_name TEXT NOT NULL,
                     stock_out BOOLEAN DEFAULT FALSE,PRIMARY KEY(game_name,package_name))""")
                 cur.execute("ALTER TABLE notices ADD COLUMN IF NOT EXISTS thumbnail TEXT DEFAULT ''")
+                cur.execute("""CREATE TABLE IF NOT EXISTS notifications(
+                    id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
+                    created_at TIMESTAMPTZ DEFAULT NOW())""")
+                cur.execute("""CREATE TABLE IF NOT EXISTS notification_reads(
+                    member_pk BIGINT PRIMARY KEY,last_id BIGINT DEFAULT 0)""")
                 cur.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_unique_instant_transaction
                     ON orders(instant_method, LOWER(BTRIM(transaction_id)))
                     WHERE payment_method='instant' AND transaction_id IS NOT NULL
@@ -632,7 +637,43 @@ def admin_package_control():
                 cur.execute("""INSERT INTO package_stock(game_name,package_name,stock_out)
                     VALUES(%s,%s,%s) ON CONFLICT(game_name,package_name)
                     DO UPDATE SET stock_out=EXCLUDED.stock_out""",(game,pn,bool(it.get("stock_out"))))
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:add_notification(cur,"💰 "+game+" Price Update","Package er dam/stock update hoyeche!")
+    except Exception:pass
     return jsonify({"success":True,"message":"Price ar stock save hoyeche"})
+
+
+def add_notification(cur,title,body=""):
+    try:cur.execute("INSERT INTO notifications(title,body) VALUES(%s,%s)",(title,body))
+    except Exception:pass
+
+@app.get("/api/notifications")
+def list_notifications():
+    member=get_member();rows=[];unread=0
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id,title,body,created_at FROM notifications ORDER BY id DESC LIMIT 30")
+                rows=[clean_row(r) for r in cur.fetchall()]
+                if member:
+                    cur.execute("SELECT last_id FROM notification_reads WHERE member_pk=%s",(member["id"],))
+                    r=cur.fetchone();last=r["last_id"] if r else 0
+                    unread=sum(1 for x in rows if x["id"]>last)
+    except Exception:pass
+    return jsonify({"success":True,"notifications":rows,"unread":unread})
+
+@app.post("/api/notifications/read")
+def read_notifications():
+    member=get_member()
+    if not member:return jsonify({"success":True})
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(MAX(id),0) AS m FROM notifications")
+            m=cur.fetchone()["m"]
+            cur.execute("""INSERT INTO notification_reads(member_pk,last_id) VALUES(%s,%s)
+                ON CONFLICT(member_pk) DO UPDATE SET last_id=EXCLUDED.last_id""",(member["id"],m))
+    return jsonify({"success":True})
 
 @app.get("/api/notices")
 def public_notices():
@@ -683,6 +724,10 @@ def admin_save_game():
             for idx,(pn,price) in enumerate(clean):
                 cur.execute("""INSERT INTO custom_packages(game_name,package_name,price,sort_order)
                     VALUES(%s,%s,%s,%s)""",(name,pn,price,idx))
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:add_notification(cur,"🎮 "+name,"Notun package/dam update hoyeche, dekhe nao!")
+    except Exception:pass
     return jsonify({"success":True,"message":"Game save hoyeche"})
 
 @app.post("/api/admin/games/delete")
@@ -714,7 +759,7 @@ def admin_save_notice():
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("INSERT INTO notices(title,body,thumbnail) VALUES(%s,%s,%s) RETURNING *",(title,body,thumb))
-            row=cur.fetchone()
+            row=cur.fetchone();add_notification(cur,"📢 "+title,body)
     return jsonify({"success":True,"notice":clean_row(row)})
 
 @app.post("/api/admin/notices/delete")
