@@ -296,6 +296,7 @@ def free_fire_player():
 # ================= MEMBER AUTH =================
 @app.post("/api/register")
 def register():
+    return jsonify({"error":"নতুন আইডি শুধু Gmail দিয়ে খোলা যাবে"}), 403
     data = request_json()
     name = str(data.get("name","")).strip()
     username = str(data.get("username","")).strip().lower()
