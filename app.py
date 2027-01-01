@@ -281,7 +281,7 @@ def icon_512():
 
 @app.get("/nexus-store-v2.apk")
 def download_apk():
-    return send_from_directory(BASE_DIR, "NEXUS STORE-unsigned.apk", as_attachment=True, download_name="nexus-store-v2.apk", mimetype="application/vnd.android.package-archive")
+    return send_from_directory(BASE_DIR, "nexus-store-v2.apk", as_attachment=True, download_name="nexus-store-v2.apk", mimetype="application/vnd.android.package-archive")
 
 @app.get("/style.css")
 def stylesheet():
