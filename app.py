@@ -263,6 +263,9 @@ def home():
 def admin_page():
     return send_from_directory(BASE_DIR, "admin.html")
 
+@app.get("/admin-manifest.json")
+def admin_manifest_file():
+    return send_from_directory(BASE_DIR, "admin-manifest.json", mimetype="application/manifest+json")
 @app.get("/manifest.json")
 def manifest_file():
     return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")

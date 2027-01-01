@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NEXUS STORE Admin V2</title><style>
+<title>NEXUS STORE Admin</title><link rel="manifest" href="/admin-manifest.json"><meta name="theme-color" content="#070b18"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png"><style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#070b18;color:#eef3ff}
 .wrap{max-width:980px;margin:auto;padding:16px 14px 90px}
 .top{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #26365e;border-radius:18px;background:linear-gradient(135deg,#101a33,#0b1226)}
@@ -284,4 +284,4 @@ async function saveBannerThumb(){if(!bThumbData){msg('Age thumbnail chobi bachai
  bThumbData='';$('bThumbFile').value='';$('bThumbPreview').style.display='none';msg(d.message);loadBannerThumbs()}catch(e){msg(e.message)}}
 async function deleteBannerThumb(id){try{const d=await api('/api/admin/banner-thumbnails/delete',{method:'POST',body:JSON.stringify({id})});msg(d.message);loadBannerThumbs()}catch(e){msg(e.message)}}
 loadBannerThumbs();
-</script></body></html>
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});</script></body></html>
