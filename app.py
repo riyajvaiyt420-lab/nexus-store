@@ -279,6 +279,10 @@ def icon_192():
 def icon_512():
     return send_from_directory(BASE_DIR, "icon-512.png")
 
+@app.get("/nexus-store.apk")
+def download_apk():
+    return send_from_directory(BASE_DIR, "nexus-store.apk", as_attachment=True, download_name="nexus-store.apk", mimetype="application/vnd.android.package-archive")
+
 @app.get("/style.css")
 def stylesheet():
     return send_from_directory(BASE_DIR, "style.css")

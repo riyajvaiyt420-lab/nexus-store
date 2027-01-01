@@ -395,6 +395,13 @@ box-shadow:0 2px 8px #0008!important;animation:none!important}
 .social-fb{border:3px solid #2979ff;box-shadow:0 0 16px #2979ff,0 0 34px #2979ff66,inset 0 0 14px #2979ff55}
 .social-tt{border:3px solid #ff2e88;box-shadow:-4px 0 16px #00e5ff,4px 0 16px #ff2e88,inset 0 0 14px #ff2e8855}
 .social-tg{border:3px solid #00b0ff;box-shadow:0 0 16px #00b0ff,0 0 34px #00b0ff66,inset 0 0 14px #00b0ff55}
+.dl-app{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0 4px;padding:16px 12px;border-radius:20px;text-decoration:none;color:#fff;background:linear-gradient(90deg,#00c853,#00b0ff,#7c4dff,#ff2e88);background-size:200% 100%;animation:dlMove 3s linear infinite;box-shadow:0 0 22px #00b0ff88,0 0 34px #ff2e8866;border:2px solid #ffffff55}
+@keyframes dlMove{to{background-position:200% 0}}
+.dl-app .dl-ic{font-size:34px}
+.dl-app b{font-size:24px;display:block;line-height:1.1}
+.dl-app small{font-size:13px;opacity:.95}
+.dl-app .dl-arrow{font-size:30px;font-weight:900}
+@media(display-mode:standalone){.dl-app{display:none}}
 </style>
 <style>
 @property --pkgA{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -472,7 +479,9 @@ box-shadow:0 2px 8px #0008!important;animation:none!important}
 <div class="feature-card"><span class="f-ic">🛡️</span><b>SECURE<br>PAYMENT</b></div>
 <div class="feature-card"><span class="f-ic">💎</span><b>INSTANT<br>TOP-UP</b></div>
 <div class="feature-card"><span class="f-ic">🎧</span><b>24/7<br>SUPPORT</b></div>
-</div></section>
+</div>
+<a class="dl-app" href="/nexus-store.apk" download><span class="dl-ic">📱</span><span><b>Download App</b><small>APK ডাউনলোড করুন • মাত্র 1 MB</small></span><span class="dl-arrow">⬇</span></a>
+</section>
 
 <section id="gamesPage" class="page"><h2><span class="logo-ic" style="background:linear-gradient(135deg,#00e5ff,#7c4dff)"><svg viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2-1.5 3-3 3-1 0-2-.5-2.5-1H7.5C7 15.5 6 16 5 16c-1.5 0-3-1-3-3a5 5 0 0 1 5-5z"/></svg></span> All Games &amp; Services</h2><p>Select your favorite service.</p><div class="games-grid" id="allGames"></div></section>
 
