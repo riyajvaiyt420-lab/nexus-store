@@ -716,6 +716,7 @@ def admin_package_control():
         with database() as conn:
             with conn.cursor() as cur:add_notification(cur,"💰 "+game+" Price Update","Package er dam/stock update hoyeche!")
     except Exception:pass
+    tg_broadcast(f"💰 <b>{tg_esc(game)} Price Update</b>\nপ্যাকেজের দাম/স্টক আপডেট হয়েছে! 🛍️ দোকানে দেখে নিন।")
     return jsonify({"success":True,"message":"Price ar stock save hoyeche"})
 
 
@@ -865,6 +866,7 @@ def admin_save_notice():
         with conn.cursor() as cur:
             cur.execute("INSERT INTO notices(title,body,thumbnail) VALUES(%s,%s,%s) RETURNING *",(title,body,thumb))
             row=cur.fetchone();add_notification(cur,"📢 "+title,body)
+    tg_broadcast("📢 <b>"+tg_esc(title)+"</b>"+("\n"+tg_esc(body) if body else ""))
     return jsonify({"success":True,"notice":clean_row(row)})
 
 @app.post("/api/admin/notices/delete")
@@ -1141,6 +1143,7 @@ def approve_order(order_id):
                     reviewed_at=NOW(), rejection_reason=NULL
                     WHERE id=%s AND status='pending'""",
                     (os.environ.get("ADMIN_USERNAME","admin"), order_id))
+        tg_notify_member(order["member_id"],f"✅ <b>অর্ডার Approved!</b>\n🧾 অর্ডার #{order_id}\n🎮 {order['game']} — {order['package_name']}\n💰 ৳{Decimal(str(order['amount'])):g}\n🎉 ডেলিভারি হয়ে গেছে, ধন্যবাদ!")
         return jsonify({"success":True,"message":"Order approved successfully","order_id":order_id})
     except Exception:
         app.logger.exception("Order approval failed")
@@ -1180,6 +1183,7 @@ def reject_order(order_id):
                     reviewed_at=NOW(), rejection_reason=%s
                     WHERE id=%s AND status='pending'""",
                     (os.environ.get("ADMIN_USERNAME","admin"), reason or None, order_id))
+        tg_notify_member(order["member_id"],f"❌ <b>অর্ডার Rejected</b>\n🧾 অর্ডার #{order_id}\n🎮 {order['game']} — {order['package_name']}"+(f"\n💸 ৳{Decimal(str(refunded)):g} ওয়ালেটে ফেরত দেওয়া হয়েছে।" if refunded else "")+(f"\nকারণ: {reason}" if reason else ""))
         return jsonify({"success":True,"message":"Order rejected successfully",
             "order_id":order_id,"refunded_amount":float(refunded),
             "new_balance":float(new_balance) if new_balance is not None else None})
@@ -1240,6 +1244,7 @@ def approve_add_money(request_id):
                     reviewed_by=%s, reviewed_at=NOW()
                     WHERE id=%s AND status='pending'""",
                     (os.environ.get("ADMIN_USERNAME","admin"), request_id))
+        tg_notify_member(req["member_id"],f"✅ <b>Add Money Approved!</b>\n💸 ৳{Decimal(str(req['amount'])):g} ওয়ালেটে যোগ হয়েছে।\n👛 নতুন ব্যালেন্স: <b>৳{Decimal(str(new_balance)):g}</b>")
         return jsonify({"success":True,"message":"Request approved and wallet credited",
             "request_id":request_id,"credited_amount":float(req["amount"]),
             "new_balance":float(new_balance)})
@@ -1255,7 +1260,7 @@ def reject_add_money(request_id):
     reason = str(request_json().get("reason","")).strip()[:250]
     with database() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, status FROM add_money_requests WHERE id=%s FOR UPDATE",
+            cur.execute("SELECT * FROM add_money_requests WHERE id=%s FOR UPDATE",
                         (request_id,))
             req = cur.fetchone()
             if not req:
@@ -1266,6 +1271,7 @@ def reject_add_money(request_id):
                 reviewed_by=%s, reviewed_at=NOW(), rejection_reason=%s
                 WHERE id=%s AND status='pending'""",
                 (os.environ.get("ADMIN_USERNAME","admin"), reason or None, request_id))
+    tg_notify_member(req["member_id"],f"❌ <b>Add Money Rejected</b>\n💸 ৳{Decimal(str(req['amount'])):g}"+(f"\nকারণ: {reason}" if reason else "")+"\nসমস্যা হলে সাহায্য বাটনে চাপ দিন।")
     return jsonify({"success":True,"message":"Add Money request rejected"})
 
 # ================= ADMIN MEMBERS =================
@@ -1358,6 +1364,46 @@ def tg_send(chat,text,inline=None,keyboard=True):
     elif keyboard: p["reply_markup"]=tg_keyboard()
     return tg_api("sendMessage",p)
 
+def tg_photo(chat,image,caption,inline=None):
+    markup={"inline_keyboard":inline} if inline else tg_keyboard()
+    if image.startswith("data:image") and "," in image:
+        try:
+            raw=base64.b64decode(image.split(",",1)[1]); boundary="----nexus"+secrets.token_hex(8); body=b""
+            for name,val in [("chat_id",str(chat)),("caption",caption),("parse_mode","HTML"),("reply_markup",json.dumps(markup))]:
+                body+=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{val}\r\n").encode()
+            body+=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"logo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").encode()+raw+f"\r\n--{boundary}--\r\n".encode()
+            req=urllib.request.Request(f"https://api.telegram.org/bot{TG_TOKEN}/sendPhoto",data=body,headers={"Content-Type":f"multipart/form-data; boundary={boundary}"})
+            with urllib.request.urlopen(req,timeout=20) as r: return json.loads(r.read().decode())
+        except Exception: app.logger.exception("Photo failed"); return None
+    if image.startswith("http"):
+        return tg_api("sendPhoto",{"chat_id":chat,"photo":image,"caption":caption,"parse_mode":"HTML","reply_markup":markup})
+    return None
+
+def tg_notify_member(member_id,text):
+    def run():
+        try:
+            with database() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT telegram_id FROM members WHERE id=%s",(member_id,)); row=cur.fetchone()
+            if row and row["telegram_id"]: tg_send(int(row["telegram_id"]),text)
+        except Exception: app.logger.exception("Bot notify failed")
+    threading.Thread(target=run,daemon=True).start()
+
+def tg_broadcast(text):
+    def run():
+        try:
+            with database() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT telegram_id FROM members WHERE telegram_id IS NOT NULL AND status='active'")
+                    ids=[r["telegram_id"] for r in cur.fetchall()]
+            for tid in ids:
+                tg_send(int(tid),text); time.sleep(0.05)
+        except Exception: app.logger.exception("Bot broadcast failed")
+    threading.Thread(target=run,daemon=True).start()
+
+def tg_esc(t):
+    return str(t).replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
+
 def tg_banner(chat):
     image=""
     try:
@@ -1439,16 +1485,17 @@ def tg_packages(chat,gi):
         out=(game+"|"+name) in stock
         rows.append([{"text":(("❌ " if out else "💎 ")+f"{name} — ৳{Decimal(str(price)):g}"+(" (Stock Out)" if out else "")),"callback_data":f"p:{gi}:{i}"}])
     rows.append([{"text":"⬅️ সব গেম","callback_data":"shop"}])
-    tg_send(chat,f"🎮 <b>{game}</b>\nপ্যাকেজ বেছে নিন 👇",inline=rows)
+    caption=f"🎮 <b>{game}</b>\nপ্যাকেজ বেছে নিন 👇"
+    g=next((x for x in game_settings() if x["name"]==game),None)
+    if g and g.get("logo") and tg_photo(chat,g["logo"],caption,inline=rows): return
+    tg_send(chat,caption,inline=rows)
 
 def tg_payment_options(chat,member,st):
     amount=Decimal(str(st["amount"])); balance=Decimal(str(member["balance"]))
-    rows=[[{"text":f"💸 ওয়ালেট দিয়ে পেমেন্ট (ব্যালেন্স ৳{balance:g})","callback_data":"pay:wallet"}]]
-    if amount>=Decimal("200"):
-        for method,label in [("bkash","বিকাশ"),("nagad","নগদ"),("rocket","রকেট")]:
-            if payment_number(method): rows.append([{"text":f"📱 {label} দিয়ে পেমেন্ট","callback_data":"pay:"+method}])
-    rows.append([{"text":"❌ বাতিল","callback_data":"cancel"}])
-    tg_send(chat,f"🧾 <b>{st['game']}</b>\n💎 {st['package']}\n👤 {st['player_id']}\n💰 দাম: <b>৳{amount:g}</b>\n\nপেমেন্টের উপায় বেছে নিন 👇",inline=rows)
+    rows=[[{"text":f"👛 Wallet Pay (৳{balance:g})","callback_data":"pay:wallet"},
+           {"text":"⚡ Instant Pay","callback_data":"pay:instant"}],
+          [{"text":"❌ বাতিল","callback_data":"cancel"}]]
+    tg_send(chat,f"🧾 <b>{st['game']}</b>\n💎 {st['package']}\n👤 {tg_esc(st['player_id'])}\n💰 দাম: <b>৳{amount:g}</b>\n\n3️⃣ <b>Select Payment</b>\nChoose how you want to pay 👇",inline=rows)
 
 def tg_add_money_start(chat,suggested=None):
     tg_state(chat,{"step":"add_amount"})
@@ -1485,17 +1532,33 @@ def tg_handle_text(chat,user,text):
             for o in rows: lines.append(f"#{o['id']} 🎮 {o['game']}\n💎 {o['package_name']} — ৳{Decimal(str(o['amount'])):g}\n{icon.get(o['status'],o['status'])}")
             return tg_send(chat,"\n\n".join(lines))
         if act=="app":
-            tg_send(chat,"📲 <b>NEXUS STORE App</b>\nনিচের ফাইলটা ডাউনলোড করে ইনস্টল করুন 👇")
-            return tg_api("sendDocument",{"chat_id":chat,"document":SITE_URL+"/nexus-store-v2.apk","caption":"📲 NEXUS STORE App"})
+            tg_send(chat,"📲 <b>NEXUS STORE App</b>\nনিচের বাটনে চাপ দিয়ে APK ডাউনলোড করে ইনস্টল করুন 👇",
+                inline=[[{"text":"📲 APK ডাউনলোড করুন","url":SITE_URL+"/nexus-store-v2.apk"}]])
+            path=os.path.join(BASE_DIR,"nexus-store-v2.apk")
+            if os.path.exists(path) and os.path.getsize(path)<49*1024*1024:
+                try:
+                    raw=open(path,"rb").read(); boundary="----nexus"+secrets.token_hex(8); body=b""
+                    for name,val in [("chat_id",str(chat)),("caption","📲 NEXUS STORE App")]:
+                        body+=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{val}\r\n").encode()
+                    body+=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"nexus-store-v2.apk\"\r\nContent-Type: application/vnd.android.package-archive\r\n\r\n").encode()+raw+f"\r\n--{boundary}--\r\n".encode()
+                    req=urllib.request.Request(f"https://api.telegram.org/bot{TG_TOKEN}/sendDocument",data=body,headers={"Content-Type":f"multipart/form-data; boundary={boundary}"})
+                    with urllib.request.urlopen(req,timeout=60) as r: return json.loads(r.read().decode())
+                except Exception: app.logger.exception("APK send failed")
+            return None
         if act=="help":
             return tg_send(chat,"💬 <b>সাহায্য</b>\nনিচের বাটনে চাপ দিয়ে সরাসরি কথা বলুন 👇",inline=[[{"text":"💬 Admin-কে মেসেজ করুন","url":TG_HELP}]])
         if act=="channel":
             return tg_send(chat,"🔔 <b>আমাদের চ্যানেল</b>\nঅফার আর আপডেট সবার আগে পেতে জয়েন করুন 👇",inline=[[{"text":"🔔 চ্যানেলে যান","url":TG_CHANNEL}]])
     step=st.get("step")
-    if step=="player_id":
-        if not player_details_ok(st["game"],text):
-            return tg_send(chat,"⚠️ তথ্য ঠিকমতো দিন। আবার লিখে পাঠান 👇",keyboard=False)
-        st["player_id"]=text[:300]; st["step"]="pay"; tg_state(chat,st)
+    if step=="field":
+        if not text.strip(): return tg_send(chat,"⚠️ খালি রাখা যাবে না। লিখে পাঠান 👇",keyboard=False)
+        st["values"].append(text.strip()[:300]); st["idx"]+=1
+        if st["idx"]<len(st["fields"]):
+            tg_state(chat,st)
+            return tg_send(chat,f"👤 আপনার <b>{st['fields'][st['idx']][1]}</b> লিখে পাঠান 👇",keyboard=False)
+        parts=[f"{label}: {val}" for (key,label),val in zip(st["fields"],st["values"])]
+        st["player_id"]=parts[0].split(": ",1)[1] if len(parts)==1 and st["fields"][0][0]=="id" else "\n".join(parts)
+        st["step"]="pay"; tg_state(chat,st)
         return tg_payment_options(chat,member,st)
     if step=="add_amount":
         try: amount=Decimal(text.replace(",","").strip())
@@ -1538,15 +1601,25 @@ def tg_handle_callback(cb):
         _,gi,pi=data.split(":"); games=tg_games(); game,pkgs=games[int(gi)]
         items=sorted(pkgs.items(),key=lambda x:Decimal(str(x[1]))); name,price=items[int(pi)]
         if game+"|"+name in stock_out_list(): return tg_send(chat,"❌ দুঃখিত, এই প্যাকেজটা এখন Stock Out। অন্য প্যাকেজ বেছে নিন।")
-        st={"step":"player_id","game":game,"package":name,"amount":str(price)}; tg_state(chat,st)
         g=next((x for x in game_settings() if x["name"]==game),None)
-        label=(g.get("player_label") if g else None) or "Player ID / UID"
-        return tg_send(chat,f"🎮 <b>{game}</b>\n💎 {name} — ৳{Decimal(str(price)):g}\n\n👤 আপনার <b>{label}</b> লিখে পাঠান 👇",keyboard=False)
+        label=((g.get("player_label") if g else None) or "Player ID").replace("*","").strip()
+        fields=[]
+        if not g or g.get("need_id",True): fields.append(["id",label])
+        if g and g.get("need_password"): fields.append(["password","Password"])
+        if g and g.get("need_whatsapp"): fields.append(["whatsapp","WhatsApp"])
+        if g and g.get("need_video"): fields.append(["video","Video Link"])
+        if not fields: fields=[["id",label]]
+        st={"step":"field","game":game,"package":name,"amount":str(price),"fields":fields,"values":[],"idx":0}; tg_state(chat,st)
+        return tg_send(chat,f"🎮 <b>{game}</b>\n💎 {name} — ৳{Decimal(str(price)):g}\n\n👤 আপনার <b>{fields[0][1]}</b> লিখে পাঠান 👇",keyboard=False)
     if data.startswith("am:"):
         method=data[3:]; st=tg_state(chat); st.update({"step":"add_txn","method":method}); tg_state(chat,st)
         return tg_send(chat,f"📱 <b>{method.upper()}</b> নম্বর (Send Money):\n<code>{payment_number(method)}</code>\n💸 পরিমাণ: <b>৳{Decimal(st['amount']):g}</b>\n\nটাকা পাঠিয়ে Transaction ID লিখে পাঠান 👇",keyboard=False)
     if data.startswith("pay:"):
         method=data[4:]; st=tg_state(chat); amount=Decimal(str(st["amount"]))
+        if method=="instant":
+            rows=tg_method_rows("pay:"); rows.append([{"text":"⬅️ পিছনে","callback_data":"pay:back"}])
+            return tg_send(chat,f"⚡ <b>Instant Pay</b>\n💰 পরিমাণ: <b>৳{amount:g}</b>\nকোন মাধ্যমে পাঠাবেন? 👇",inline=rows)
+        if method=="back": return tg_payment_options(chat,member,st)
         if method=="wallet":
             with database() as conn:
                 with conn.cursor() as cur:
