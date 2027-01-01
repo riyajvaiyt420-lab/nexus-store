@@ -548,6 +548,7 @@ def admin_save_social_links():
                 if url and not url.startswith(("http://","https://")):url="https://"+url
                 cur.execute("""INSERT INTO social_links(name,url) VALUES(%s,%s)
                     ON CONFLICT(name) DO UPDATE SET url=EXCLUDED.url""",(name,url))
+    tg_broadcast("📢 <b>আপডেট</b>\nআমাদের সোশ্যাল লিংক আপডেট হয়েছে, ওয়েবসাইটে দেখে নিন।")
     return jsonify({"success":True,"message":"Social link save hoyeche"})
 
 @app.get("/api/admin/payment-settings")
@@ -582,6 +583,7 @@ def admin_save_payment_settings():
                         VALUES (%s,%s,NOW()) ON CONFLICT (method)
                         DO UPDATE SET number=EXCLUDED.number, updated_at=NOW()""",
                         (method, number))
+        tg_broadcast("📢 <b>পেমেন্ট আপডেট</b>\nবিকাশ/নগদ/রকেট নম্বর আপডেট হয়েছে। পেমেন্টের আগে নতুন নম্বরটা দেখে নিন।")
         return jsonify({"success":True,"message":"Payment settings saved successfully",
                         "methods":cleaned})
     except Exception:
@@ -829,6 +831,7 @@ def admin_save_game():
         with database() as conn:
             with conn.cursor() as cur:add_notification(cur,"🎮 "+name,"Notun package/dam update hoyeche, dekhe nao!")
     except Exception:pass
+    tg_broadcast(f"🎮 <b>{tg_esc(name)} আপডেট!</b>\nনতুন প্যাকেজ/দাম আপডেট হয়েছে, 🛍️ দোকানে দেখে নিন।")
     return jsonify({"success":True,"message":"Game save hoyeche"})
 
 @app.post("/api/admin/games/delete")
@@ -844,6 +847,7 @@ def admin_delete_game():
                     ON CONFLICT(name) DO UPDATE SET active=FALSE""",(name,))
             else:
                 cur.execute("DELETE FROM custom_games WHERE name=%s",(name,))
+    tg_broadcast(f"📢 <b>আপডেট</b>\n{tg_esc(name)} এখন আর পাওয়া যাচ্ছে না।")
     return jsonify({"success":True,"message":"Delete hoyeche"})
 
 @app.get("/api/admin/notices")
@@ -906,6 +910,7 @@ def admin_add_banner_thumbnail():
             cur.execute("CREATE TABLE IF NOT EXISTS banner_thumbnails(id BIGSERIAL PRIMARY KEY,image TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())")
             cur.execute("INSERT INTO banner_thumbnails(image) VALUES(%s) RETURNING id",(image,))
             nid=cur.fetchone()["id"]
+    tg_broadcast("📢 <b>নতুন অফার!</b>\nওয়েবসাইটে নতুন ব্যানার/অফার এসেছে, দেখে নিন।")
     return jsonify({"success":True,"message":"Thumbnail upore geche","id":nid})
 
 @app.post("/api/admin/banner-thumbnails/delete")
@@ -915,6 +920,7 @@ def admin_delete_banner_thumbnail():
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM banner_thumbnails WHERE id=%s",(nid,))
+    tg_broadcast("📢 <b>আপডেট</b>\nওয়েবসাইটের অফার ব্যানার আপডেট হয়েছে।")
     return jsonify({"success":True,"message":"Thumbnail remove hoyeche"})
 
 # ================= ORDERS =================
@@ -1460,9 +1466,10 @@ def tg_state(chat,data=None,clear=False):
     with database() as conn:
         with conn.cursor() as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS bot_state(chat_id BIGINT PRIMARY KEY,state JSONB NOT NULL DEFAULT '{}')")
+            cur.execute("ALTER TABLE bot_state ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()")
             if clear: cur.execute("DELETE FROM bot_state WHERE chat_id=%s",(chat,)); return {}
             if data is not None:
-                cur.execute("INSERT INTO bot_state(chat_id,state) VALUES(%s,%s) ON CONFLICT(chat_id) DO UPDATE SET state=EXCLUDED.state",(chat,json.dumps(data))); return data
+                cur.execute("INSERT INTO bot_state(chat_id,state,updated_at) VALUES(%s,%s,NOW()) ON CONFLICT(chat_id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW()",(chat,json.dumps(data))); return data
             cur.execute("SELECT state FROM bot_state WHERE chat_id=%s",(chat,)); row=cur.fetchone()
             return row["state"] if row else {}
 
@@ -1710,7 +1717,42 @@ def telegram_miniapp_login():
     resp=make_response(jsonify({"success":True,"message":"Login successful"}))
     return set_cookie(resp,MEMBER_COOKIE,token,365*24*60*60)
 
+def tg_timeout_watcher():
+    while True:
+        time.sleep(60)
+        if not TG_TOKEN: continue
+        try:
+            create_tables()
+            with database() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("CREATE TABLE IF NOT EXISTS bot_state(chat_id BIGINT PRIMARY KEY,state JSONB NOT NULL DEFAULT '{}')")
+                    cur.execute("ALTER TABLE bot_state ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()")
+                    cur.execute("UPDATE bot_state SET updated_at=NOW() WHERE updated_at IS NULL")
+                    cur.execute("""SELECT o.id,o.game,o.package_name,o.amount,m.telegram_id FROM orders o
+                        JOIN members m ON m.id=o.member_id
+                        WHERE o.payment_method='instant' AND o.status='pending' AND o.transaction_id IS NULL
+                        AND o.expires_at IS NOT NULL AND o.expires_at<NOW()""")
+                    expired=cur.fetchall()
+                    expire_instant_orders(cur)
+                    for o in expired:
+                        if o["telegram_id"]:
+                            cur.execute("DELETE FROM bot_state WHERE chat_id=%s AND state->>'order_id'=%s",(int(o["telegram_id"]),str(o["id"])))
+                    cur.execute("SELECT chat_id,state FROM bot_state WHERE updated_at<NOW()-INTERVAL '15 minutes'")
+                    stale=cur.fetchall()
+                    cur.execute("DELETE FROM bot_state WHERE updated_at<NOW()-INTERVAL '15 minutes'")
+            for o in expired:
+                if o["telegram_id"]:
+                    tg_send(int(o["telegram_id"]),f"⏰ <b>Time Out!</b>\n🧾 অর্ডার #{o['id']} অটো Reject হয়ে গেছে।\n🎮 {o['game']} — {o['package_name']} (৳{Decimal(str(o['amount'])):g})\n১৫ মিনিটের ভিতরে পেমেন্ট শেষ হয়নি। আবার অর্ডার করতে 🛍️ দোকান খুলুন।")
+            for row in stale:
+                st=row["state"] or {}; step=st.get("step","")
+                if step.startswith("add_"):
+                    tg_send(row["chat_id"],"⏰ <b>Time Out!</b>\n💸 Add Money অটো Reject হয়ে গেছে।\n১৫ মিনিটের ভিতরে শেষ হয়নি। আবার করতে 💸 Add Money চাপ দিন।")
+                elif step in ("field","pay","order_txn"):
+                    tg_send(row["chat_id"],f"⏰ <b>Time Out!</b>\n🧾 অর্ডার অটো Reject হয়ে গেছে।\n🎮 {st.get('game','')} — {st.get('package','')}\n১৫ মিনিটের ভিতরে শেষ হয়নি। আবার অর্ডার করতে 🛍️ দোকান খুলুন।")
+        except Exception: app.logger.exception("Timeout watcher failed")
+
 threading.Thread(target=tg_setup,daemon=True).start()
+threading.Thread(target=tg_timeout_watcher,daemon=True).start()
 
 
 # ================= ERRORS =================
