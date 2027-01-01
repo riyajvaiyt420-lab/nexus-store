@@ -1031,7 +1031,7 @@ def admin_dashboard():
         "banned_members": "SELECT COUNT(*) AS total FROM members WHERE status='banned'",
         "total_wallet_balance": "SELECT COALESCE(SUM(balance),0) AS total FROM wallets",
         "pending_add_money": "SELECT COUNT(*) AS total FROM add_money_requests WHERE status='pending'",
-        "pending_orders": "SELECT COUNT(*) AS total FROM orders WHERE status='pending'",
+        "pending_orders": "SELECT COUNT(*) AS total FROM orders WHERE status='pending' AND NOT (payment_method='instant' AND transaction_id IS NULL)",
     }
     result = {"success": True}
     with database() as conn:
@@ -1054,7 +1054,7 @@ def admin_orders():
             expire_instant_orders(cur)
             cur.execute("""SELECT o.*, m.member_id AS public_member_id, m.name, m.username
                 FROM orders o JOIN members m ON m.id=o.member_id
-                WHERE (%s='all' OR o.status=%s) AND NOT (o.status='pending' AND o.transaction_id IS NULL)
+                WHERE (%s='all' OR o.status=%s) AND NOT (o.status='pending' AND o.payment_method='instant' AND o.transaction_id IS NULL)
                 ORDER BY CASE WHEN o.status='pending' THEN 0 ELSE 1 END, o.id DESC
                 LIMIT 500""", (status, status))
             rows = cur.fetchall()
