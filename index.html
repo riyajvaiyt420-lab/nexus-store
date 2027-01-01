@@ -699,7 +699,7 @@ function openGame(name){
   const s=document.createElement("p");s.textContent="Ordering temporarily unavailable.";
   notice.append(h,p,s);list.appendChild(notice);showPage("details");return;
  }
- (packageData[name]||[]).forEach(item=>{
+ (packageData[name]||[]).slice().sort((a,b)=>Number(a[1])-Number(b[1])).forEach(item=>{
   const button=document.createElement("button");button.className="package";
   const title=document.createElement("b");title.textContent=item[0];
   const price=document.createElement("strong");price.textContent=formatMoney(item[1]);
