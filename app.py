@@ -870,7 +870,7 @@ def admin_save_notice():
         with conn.cursor() as cur:
             cur.execute("INSERT INTO notices(title,body,thumbnail) VALUES(%s,%s,%s) RETURNING *",(title,body,thumb))
             row=cur.fetchone();add_notification(cur,"📢 "+title,body)
-    tg_broadcast("📢 <b>"+tg_esc(title)+"</b>"+("\n"+tg_esc(body) if body else ""))
+    tg_broadcast_photo(thumb,"📢 <b>"+tg_esc(title)+"</b>"+("\n"+tg_esc(body) if body else ""))
     return jsonify({"success":True,"notice":clean_row(row)})
 
 @app.post("/api/admin/notices/delete")
@@ -910,7 +910,7 @@ def admin_add_banner_thumbnail():
             cur.execute("CREATE TABLE IF NOT EXISTS banner_thumbnails(id BIGSERIAL PRIMARY KEY,image TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())")
             cur.execute("INSERT INTO banner_thumbnails(image) VALUES(%s) RETURNING id",(image,))
             nid=cur.fetchone()["id"]
-    tg_broadcast("📢 <b>নতুন অফার!</b>\nওয়েবসাইটে নতুন ব্যানার/অফার এসেছে, দেখে নিন।")
+    tg_broadcast_photo(image,"📢 <b>নতুন অফার!</b>\nওয়েবসাইটে নতুন ব্যানার/অফার এসেছে, দেখে নিন।")
     return jsonify({"success":True,"message":"Thumbnail upore geche","id":nid})
 
 @app.post("/api/admin/banner-thumbnails/delete")
@@ -1405,6 +1405,20 @@ def tg_broadcast(text):
             for tid in ids:
                 tg_send(int(tid),text); time.sleep(0.05)
         except Exception: app.logger.exception("Bot broadcast failed")
+    threading.Thread(target=run,daemon=True).start()
+
+def tg_broadcast_photo(image,text):
+    def run():
+        try:
+            with database() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT telegram_id FROM members WHERE telegram_id IS NOT NULL AND status='active'")
+                    ids=[r["telegram_id"] for r in cur.fetchall()]
+            for tid in ids:
+                if not image or not tg_photo(int(tid),image,text[:1024]):
+                    tg_send(int(tid),text)
+                time.sleep(0.05)
+        except Exception: app.logger.exception("Bot photo broadcast failed")
     threading.Thread(target=run,daemon=True).start()
 
 def tg_esc(t):
