@@ -501,7 +501,7 @@ def get_payment_methods():
 
 @app.get("/api/social-links")
 def public_social_links():
-    links={"youtube":"https://www.youtube.com/@NexusStoreOfficial","facebook":"","tiktok":"","telegram":""}
+    links={"youtube":"https://www.youtube.com/@NexusStoreOfficial","facebook":"","tiktok":"","telegram":"","livechat":"https://t.me/NEXUS_OFFICIAL_channel_1","help":"https://t.me/NEXUS_OFFICIAL_channel_1"}
     try:
         with database() as conn:
             with conn.cursor() as cur:
@@ -522,7 +522,7 @@ def admin_save_social_links():
     links=request_json().get("links") or {}
     with database() as conn:
         with conn.cursor() as cur:
-            for name in ("youtube","facebook","tiktok","telegram"):
+            for name in ("youtube","facebook","tiktok","telegram","livechat","help"):
                 url=str(links.get(name,"")).strip()[:300]
                 if url and not url.startswith(("http://","https://")):url="https://"+url
                 cur.execute("""INSERT INTO social_links(name,url) VALUES(%s,%s)
