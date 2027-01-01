@@ -15,6 +15,11 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nexus-store-qahx.onrender.com/">
 
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/style.css">
 <style>
 .notice{aspect-ratio:16/9;min-height:150px;max-height:360px;width:calc(100% - 24px);margin:12px auto;padding:18px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;overflow:hidden;background:radial-gradient(circle at 50% 50%,#17386a 0%,#0b1734 55%,#080f25 100%);border:2px solid #278fff;border-radius:18px;box-shadow:0 0 18px #168bff55,inset 0 0 20px #168bff18}
@@ -1199,5 +1204,6 @@ async function toggleNotifs(){
 loadNotifs();setInterval(loadNotifs,30000);
 </script><a class="float-btn float-left" data-social="livechat" href="https://t.me/NEXUS_OFFICIAL_channel_1" target="_blank" rel="noopener" aria-label="Live Chat"><span class="float-label">Live Chat</span><span class="float-circle"><svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.7 1.4 5.1 3.7 6.6-.2 1.2-.8 2.7-1.7 3.7 2.3-.3 4.2-1.2 5.4-2.1.8.2 1.7.3 2.6.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3z" fill="#fff"/><circle cx="8" cy="11.7" r="1.4" fill="#00a152"/><circle cx="12" cy="11.7" r="1.4" fill="#00a152"/><circle cx="16" cy="11.7" r="1.4" fill="#00a152"/></svg></span></a>
 <a class="float-btn float-right" data-social="help" href="https://t.me/NEXUS_OFFICIAL_channel_1" target="_blank" rel="noopener" aria-label="সাহায্য"><span class="float-label">সাহায্য</span><span class="float-circle"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="2.5" y="13" width="4" height="7" rx="2" fill="#fff" stroke="none"/><rect x="17.5" y="13" width="4" height="7" rx="2" fill="#fff" stroke="none"/><path d="M19.5 20c0 1.5-1.5 2-4 2"/></svg></span></a>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>

@@ -263,6 +263,22 @@ def home():
 def admin_page():
     return send_from_directory(BASE_DIR, "admin.html")
 
+@app.get("/manifest.json")
+def manifest_file():
+    return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+@app.get("/sw.js")
+def service_worker():
+    return send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
+
+@app.get("/icon-192.png")
+def icon_192():
+    return send_from_directory(BASE_DIR, "icon-192.png")
+
+@app.get("/icon-512.png")
+def icon_512():
+    return send_from_directory(BASE_DIR, "icon-512.png")
+
 @app.get("/style.css")
 def stylesheet():
     return send_from_directory(BASE_DIR, "style.css")

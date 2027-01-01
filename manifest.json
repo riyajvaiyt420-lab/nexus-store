@@ -1,0 +1,25 @@
+{
+  "name": "NEXUS STORE",
+  "short_name": "NEXUS STORE",
+  "description": "Free Fire Diamond, PUBG UC top up Bangladesh. bKash Nagad Rocket payment.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0d2b",
+  "theme_color": "#10102b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
