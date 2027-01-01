@@ -259,6 +259,20 @@ def clean_row(row):
 def home():
     return send_from_directory(BASE_DIR, "index.html")
 
+@app.get("/robots.txt")
+def robots_file():
+    body = "User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /api/\n\nSitemap: https://nexus-store-qahx.onrender.com/sitemap.xml\n"
+    return make_response(body, 200, {"Content-Type": "text/plain; charset=utf-8"})
+
+@app.get("/sitemap.xml")
+def sitemap_file():
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            '<url><loc>https://nexus-store-qahx.onrender.com/</loc>'
+            '<changefreq>daily</changefreq><priority>1.0</priority></url>\n'
+            '</urlset>\n')
+    return make_response(body, 200, {"Content-Type": "application/xml; charset=utf-8"})
+
 @app.get("/admin.html")
 def admin_page():
     return send_from_directory(BASE_DIR, "admin.html")
