@@ -146,6 +146,7 @@ def create_tables():
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS packages_edited BOOLEAN DEFAULT FALSE")
                 cur.execute("ALTER TABLE custom_games ADD COLUMN IF NOT EXISTS need_video BOOLEAN DEFAULT FALSE")
                 cur.execute("CREATE TABLE IF NOT EXISTS social_links(name TEXT PRIMARY KEY,url TEXT DEFAULT '')")
+                cur.execute("CREATE TABLE IF NOT EXISTS banner_thumbnails(id BIGSERIAL PRIMARY KEY,image TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())")
                 cur.execute("""CREATE TABLE IF NOT EXISTS notifications(
                     id BIGSERIAL PRIMARY KEY,title TEXT NOT NULL,body TEXT DEFAULT '',
                     created_at TIMESTAMPTZ DEFAULT NOW())""")
@@ -854,6 +855,45 @@ def admin_delete_notice():
         with conn.cursor() as cur:
             cur.execute("DELETE FROM notices WHERE id=%s",(nid,))
     return jsonify({"success":True})
+
+@app.get("/api/banner-thumbnails")
+def public_banner_thumbnails():
+    try:
+        with database() as conn:
+            with conn.cursor() as cur:
+                cur.execute("CREATE TABLE IF NOT EXISTS banner_thumbnails(id BIGSERIAL PRIMARY KEY,image TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())")
+                cur.execute("SELECT id,image FROM banner_thumbnails ORDER BY id")
+                rows=[clean_row(r) for r in cur.fetchall()]
+    except Exception:
+        rows=[]
+    return jsonify({"success":True,"thumbnails":rows})
+
+@app.get("/api/admin/banner-thumbnails")
+@admin_required
+def admin_banner_thumbnails():
+    return public_banner_thumbnails()
+
+@app.post("/api/admin/banner-thumbnails")
+@admin_required
+def admin_add_banner_thumbnail():
+    image=str(request_json().get("image","")).strip()
+    if not image:return jsonify({"error":"Thumbnail chobi dao"}),400
+    if len(image)>1500000:return jsonify({"error":"Thumbnail chobi boro, choto chobi dao"}),400
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS banner_thumbnails(id BIGSERIAL PRIMARY KEY,image TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW())")
+            cur.execute("INSERT INTO banner_thumbnails(image) VALUES(%s) RETURNING id",(image,))
+            nid=cur.fetchone()["id"]
+    return jsonify({"success":True,"message":"Thumbnail upore geche","id":nid})
+
+@app.post("/api/admin/banner-thumbnails/delete")
+@admin_required
+def admin_delete_banner_thumbnail():
+    nid=request_json().get("id")
+    with database() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM banner_thumbnails WHERE id=%s",(nid,))
+    return jsonify({"success":True,"message":"Thumbnail remove hoyeche"})
 
 # ================= ORDERS =================
 

@@ -143,7 +143,13 @@ input:focus,select:focus{outline:2px solid #7b2ff7}
 <label>Notice Lekha</label>
 <textarea id="nBody" rows="4" style="width:100%;padding:13px;margin:7px 0;border:1px solid #2c4070;border-radius:12px;background:#0a1122;color:#fff;font-size:16px"></textarea>
 <button style="width:100%" onclick="saveNotice()">Notice Dao</button>
-<div id="noticeList"></div></div>
+<div id="noticeList"></div>
+<h3 style="margin-top:26px">উপরের থাম্বনেইল</h3>
+<p style="color:#93a7cf">এখানে থাম্বনেইল আপলোড দিলে ওয়েবসাইটের উপরে ঘূর্ণায়মান থাম্বনেইলের সাথে যোগ হবে। Remove চাপ দিলে উপর থেকে সরে যাবে।</p>
+<label>Thumbnail Chobi</label><input id="bThumbFile" type="file" accept="image/*">
+<img id="bThumbPreview" style="width:100%;border-radius:14px;display:none;margin:8px 0">
+<button style="width:100%" onclick="saveBannerThumb()">Thumbnail Upore Dao</button>
+<div id="bannerThumbList"></div></div>
 
 <div id="control" class="hidden card"><h3>Package Control</h3>
 <p style="color:#93a7cf">Game bachai kore dam komao-barao, stock out korte switch on koro, tarpor Save koro.</p>
@@ -266,4 +272,16 @@ async function saveControl(){try{
 function loadAll(){loadStats().then(()=>{$('login').classList.add('hidden');$('panel').classList.remove('hidden')}).catch(()=>{});
 loadOrders().catch(()=>{});loadMoney().catch(()=>{});loadMembers().catch(()=>{});loadSettings().catch(()=>{});loadGamesAdmin();loadNoticesAdmin();loadControl()}
 loadAll();
+</script><script>
+let bThumbData='';
+$('bThumbFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+ const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,1280/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);bThumbData=c.toDataURL('image/jpeg',.82);const p=$('bThumbPreview');p.src=bThumbData;p.style.display='block';msg('Thumbnail ready')};im.src=r.result};r.readAsDataURL(f)});
+async function loadBannerThumbs(){try{const d=await api('/api/admin/banner-thumbnails');
+ $('bannerThumbList').innerHTML=(d.thumbnails||[]).map(x=>`<div class="item"><img src="${x.image}" style="width:100%;border-radius:12px"><div class="row"><button class="no" onclick="deleteBannerThumb(${x.id})">Remove</button></div></div>`).join('')||'<div class="item">Uporer thumbnail nai</div>';
+}catch(e){}}
+async function saveBannerThumb(){if(!bThumbData){msg('Age thumbnail chobi bachai koro');return}
+ try{const d=await api('/api/admin/banner-thumbnails',{method:'POST',body:JSON.stringify({image:bThumbData})});
+ bThumbData='';$('bThumbFile').value='';$('bThumbPreview').style.display='none';msg(d.message);loadBannerThumbs()}catch(e){msg(e.message)}}
+async function deleteBannerThumb(id){try{const d=await api('/api/admin/banner-thumbnails/delete',{method:'POST',body:JSON.stringify({id})});msg(d.message);loadBannerThumbs()}catch(e){msg(e.message)}}
+loadBannerThumbs();
 </script></body></html>
