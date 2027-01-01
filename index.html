@@ -391,6 +391,16 @@ box-shadow:0 2px 8px #0008!important;animation:none!important}
 .social-tt{border:3px solid #ff2e88;box-shadow:-4px 0 16px #00e5ff,4px 0 16px #ff2e88,inset 0 0 14px #ff2e8855}
 .social-tg{border:3px solid #00b0ff;box-shadow:0 0 16px #00b0ff,0 0 34px #00b0ff66,inset 0 0 14px #00b0ff55}
 </style>
+<style>
+@property --pkgA{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes pkgSpin{to{--pkgA:360deg}}
+.package{background:linear-gradient(#ffffff,#ffffff) padding-box,conic-gradient(from var(--pkgA),#ff2d95,#ffea00,#00e676,#00b0ff,#7c4dff,#ff2d95) border-box!important;border:2.5px solid transparent!important;border-radius:16px!important;box-shadow:0 4px 14px rgba(0,176,255,.18)!important;padding:14px!important;min-height:96px!important;justify-content:flex-start!important;animation:pkgSpin 3s linear infinite!important;color:#111!important}
+.package b{color:#111!important;font-size:15px!important;font-weight:800!important;line-height:1.35!important;text-align:left!important}
+.package strong{color:#fff!important;background:#0091ea!important;border-radius:20px!important;padding:4px 14px!important;font-size:14px!important;font-weight:800!important;align-self:flex-end!important;margin-top:auto!important}
+.package .stock-badge{background:#ff8a80!important;color:#fff!important;align-self:flex-start!important}
+.package.stock-out{opacity:.75!important;filter:none!important}
+.package:active{transform:scale(.97)!important}
+</style>
 </head>
 <body>
 <header class="topbar">
